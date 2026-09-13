@@ -27,6 +27,10 @@ export const metadata: Metadata = {
   title: 'Mantis IA | Gestión de mantenimiento',
   description:
     'Plataforma visual para planificar y documentar el mantenimiento preventivo de maquinaria.',
+  icons: {
+    icon: '/mantis-precision-arm.png',
+    shortcut: '/mantis-precision-arm.png',
+  },
 };
 
 export default function RootLayout({

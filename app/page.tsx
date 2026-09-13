@@ -470,7 +470,7 @@ export default function Home() {
     <main className="mantis-shell">
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true"><span>M</span></div>
+          <div className="brand-mark" aria-hidden="true"><img src="/mantis-precision-arm.png" alt="" /></div>
           <div><p>Mantis</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
@@ -517,6 +517,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
+            <div className="mobile-brand" aria-label="Mantis"><img src="/mantis-precision-arm.png" alt="" /><span>Mantis</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Centro operativo' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Prioridades del turno' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Identifica qué atender primero y actúa con criterios trazables.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
           </div>
           <div className="top-actions">
