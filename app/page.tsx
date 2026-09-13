@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, ClipboardCheck,
   ChevronRight, Clock3, FileText, Gauge, History,
-  LayoutDashboard, Menu, Pencil, Plus, Radio, ScanLine, Search, Send, Settings,
+  LayoutDashboard, Menu, Pencil, Plus, ScanLine, Search, Send, Settings,
   ShieldCheck, Sparkles, Wrench,
 } from 'lucide-react';
 
@@ -49,7 +49,7 @@ type WebMcpContext = {
 type ActiveView = 'overview' | 'machines';
 
 const navItems = [
-  { id: 'overview' as const, label: 'Vista general', icon: LayoutDashboard },
+  { id: 'overview' as const, label: 'Centro operativo', icon: LayoutDashboard },
   { id: 'machines' as const, label: 'Máquinas', icon: Gauge },
   { label: 'Mantenimiento', icon: Wrench },
   { label: 'Historial', icon: History },
@@ -135,9 +135,12 @@ export default function Home() {
   }, [filter, machines, searchQuery]);
   const overdueCount = machines.filter((machine) => machine.status === 'Vencida').length;
   const warningCount = machines.filter((machine) => machine.status === 'Atención próxima').length;
+  const attentionCount = overdueCount + warningCount;
   const validatedCount = machines.filter((machine) => machine.dataStatus === 'Validado').length;
   const validatedPercent = machines.length > 0 ? Math.round((validatedCount / machines.length) * 100) : 0;
-  const priorityMachines = useMemo(() => [...machines]
+  const priorityMachines = useMemo(() => machines
+    .filter((machine) => machine.status !== 'Operativa')
+    .slice()
     .sort((a, b) => {
       const rank: Record<MachineStatus, number> = { Vencida: 0, 'Atención próxima': 1, Operativa: 2 };
       return rank[a.status] - rank[b.status] || (getNextServiceAt(a) - a.hours) - (getNextServiceAt(b) - b.hours);
@@ -514,37 +517,35 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Vista general' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Estado operativo' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Monitorea, anticipa y mantén tus activos en funcionamiento.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
+            <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Centro operativo' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Prioridades del turno' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Identifica qué atender primero y actúa con criterios trazables.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
           </div>
           <div className="top-actions">
             <Button hidden data-future-feature="notifications" variant="ghost" size="icon" className="icon-button" aria-label="Notificaciones"><Bell /><span className="notification-dot" /></Button>
-            {activeView === 'overview' && <Button className="primary-action" onClick={() => openEditor('create')}><Plus data-icon="inline-start" /> Registrar activo</Button>}
             <div className="profile-chip" aria-label="Sesión de demostración"><span>GC</span><div><strong>Gabo</strong><small>Modo demostración</small></div></div>
           </div>
         </header>
 
-        <div className={`content-wrap ${activeView === 'machines' ? 'inventory-content' : ''}`}>
+        <div className={`content-wrap ${activeView === 'machines' ? 'inventory-content' : 'operations-content'}`}>
           {activeView === 'overview' ? (
             <>
               <section className="visual-hero">
                 <div className="visual-hero-copy">
-                  <Badge className="hero-status"><Sparkles /> PROTOTIPO ACTIVO</Badge>
-                  <h2>El mantenimiento que necesita<br />tu <em>atención.</em></h2>
-                  <p>Datos demostrativos para validar el flujo antes de trabajar con información real del laboratorio.</p>
-                  <div className="hero-actions">{AI_FEATURES_ENABLED && <Button className="assistant-button" onClick={() => setAssistantOpen(true)}><Sparkles data-icon="inline-start" /> Consultar a Mantis IA</Button>}<Button variant="ghost" className="hero-case-button" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Nuevo caso RCM</Button></div>
+                  <Badge className="hero-status"><Clock3 /> PLAN DEL TURNO</Badge>
+                  <h2><em>{attentionCount}</em> {attentionCount === 1 ? 'activo requiere' : 'activos requieren'}<br />una decisión <strong>ahora.</strong></h2>
+                  <p>Orden calculado con las horas de uso y los intervalos preventivos registrados. El indicador visual demostrativo no modifica la prioridad.</p>
+                  <div className="hero-actions"><Button className="turn-inventory-button" onClick={() => setActiveView('machines')}><Gauge data-icon="inline-start" /> Abrir inventario</Button><Button variant="ghost" className="hero-case-button" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Nuevo caso RCM</Button></div>
                 </div>
-                {AI_FEATURES_ENABLED && <div className="live-insight">
-                  <div className="live-insight-icon"><Radio /></div>
-                  <div><strong>Análisis de demostración</strong><span>La IA explica; el técnico decide.</span></div>
-                  <i aria-label="Sistema disponible" />
-                </div>}
+                <div className="decision-basis">
+                  <div className="decision-basis-icon"><ShieldCheck /></div>
+                  <div><span>ORDEN TRAZABLE</span><strong>Horas e intervalo preventivo</strong><small>Sin predicciones ni puntuaciones no validadas.</small></div>
+                </div>
                 <div className="hero-scanline" aria-hidden="true" />
               </section>
 
               <section className="priority-showcase" aria-labelledby="priority-showcase-title">
                 <div className="priority-showcase-head">
-                  <div><span>FOCO OPERATIVO</span><h3 id="priority-showcase-title">Prioridades inmediatas</h3><p>Los tres activos que requieren atención primero, ordenados por urgencia.</p></div>
-                  <Button variant="ghost" className="section-head-action" onClick={() => setActiveView('machines')}>Ver inventario <ChevronRight data-icon="inline-end" /></Button>
+                  <div><span>COLA DE TRABAJO</span><h3 id="priority-showcase-title">Atender primero</h3><p>Cada tarjeta explica el motivo, la siguiente tarea y permite actuar sin buscar en todo el inventario.</p></div>
+                  <Button variant="ghost" className="section-head-action" onClick={() => setActiveView('machines')}>Todas las máquinas <ChevronRight data-icon="inline-end" /></Button>
                 </div>
                 <div className="priority-card-stack">
                   {priorityMachines.map((machine, index) => (
@@ -552,10 +553,10 @@ export default function Home() {
                       <div className="priority-copy">
                         <div className="priority-label"><span /> {machine.status === 'Vencida' ? 'PRIORIDAD CRÍTICA' : 'ATENCIÓN PRÓXIMA'}</div>
                         <h3>{machine.name}</h3><p>{machine.id} · {machine.location}</p>
-                        <div className="priority-reason"><AlertTriangle aria-hidden="true" /><div><strong>{machine.status === 'Vencida' ? `Mantenimiento vencido por ${machine.hours - getNextServiceAt(machine)} horas` : `Próximo servicio en ${getNextServiceAt(machine) - machine.hours} horas`}</strong><span>{machine.nextTask}</span></div></div>
+                        <div className="priority-reason">{machine.status === 'Vencida' ? <AlertTriangle aria-hidden="true" /> : <Clock3 aria-hidden="true" />}<div><strong>{machine.status === 'Vencida' ? `Mantenimiento vencido por ${formatHours(machine.hours - getNextServiceAt(machine))} h` : `Próximo servicio en ${formatHours(getNextServiceAt(machine) - machine.hours)} h`}</strong><span>{machine.nextTask}</span></div></div>
                         <div className="priority-actions">
-                          {AI_FEATURES_ENABLED && <Button className="light-action" onClick={() => { setSelectedId(machine.id); setAssistantOpen(true); }}>Analizar con IA <Sparkles data-icon="inline-end" /></Button>}
-                          <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Ver en Máquinas <ChevronRight data-icon="inline-end" /></Button>
+                          <Button className="light-action" onClick={() => { setSelectedId(machine.id); setMaintenanceDialogOpen(true); }}><Wrench data-icon="inline-start" /> Registrar servicio</Button>
+                          <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
                         </div>
                       </div>
                       <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties}><div><strong>{machine.health}</strong><span>Indicador demo</span><small>No define prioridad</small></div><i className="orbit-dot" /></div>
@@ -563,6 +564,7 @@ export default function Home() {
                       <div className="priority-image-glow" aria-hidden="true" />
                     </article>
                   ))}
+                  {priorityMachines.length === 0 && <article className="priority-clear-state"><CheckCircle2 /><div><strong>Sin prioridades inmediatas</strong><span>No hay mantenimientos vencidos ni activos próximos a su intervalo preventivo.</span></div><Button variant="outline" onClick={() => setActiveView('machines')}>Revisar inventario</Button></article>}
                 </div>
               </section>
             </>
