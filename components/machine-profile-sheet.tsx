@@ -144,7 +144,7 @@ export function MachineProfileSheet({
               <p>Lo mínimo que el operador necesita para entender el activo.</p>
             </div>
             <div className="asset-facts-grid">
-              <article><Activity /><span>Horas actuales</span><strong>{formatHours(machine.hours)} h</strong></article>
+              <article className="asset-current-hours"><Activity /><span>Horas actuales</span><strong>{formatHours(machine.hours)} h</strong></article>
               <article><FileClock /><span>Horas último servicio</span><strong>{formatHours(machine.lastServiceHours)} h</strong></article>
               <article><Clock3 /><span>Intervalo preventivo</span><strong>{formatHours(machine.maintenanceInterval)} h</strong></article>
               <article><Wrench /><span>Próximo servicio</span><strong>{formatHours(nextServiceAt)} h</strong></article>
