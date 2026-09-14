@@ -471,7 +471,7 @@ export default function Home() {
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true"><img src="/mantis-precision-arm.png" alt="" /></div>
-          <div><p>Mantis</p><span>Gestión visual de mantenimiento</span></div>
+          <div><p>Mantis IA</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
         <nav className="primary-nav" aria-label="Navegación principal">
@@ -517,7 +517,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div className="mobile-brand" aria-label="Mantis"><img src="/mantis-precision-arm.png" alt="" /><span>Mantis</span></div>
+            <div className="mobile-brand" aria-label="Mantis IA"><img src="/mantis-precision-arm.png" alt="" /><span>Mantis IA</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Centro operativo' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Prioridades del turno' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Identifica qué atender primero y actúa con criterios trazables.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
           </div>
           <div className="top-actions">
@@ -560,7 +560,7 @@ export default function Home() {
                           <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
                         </div>
                       </div>
-                      <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties}><div><strong>{machine.health}</strong><span>Indicador demo</span><small>No define prioridad</small></div><i className="orbit-dot" /></div>
+                      <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties} aria-label={`Indicador demostrativo: ${machine.health} de 100. No define la prioridad.`}><div className="health-orbit-content"><strong>{machine.health}</strong><span>Indicador demo</span><small className="orbit-status-note">No define prioridad</small></div><i className="orbit-dot" /></div>
                       <div className="technical-grid" aria-hidden="true" />
                       <div className="priority-image-glow" aria-hidden="true" />
                     </article>
