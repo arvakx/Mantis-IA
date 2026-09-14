@@ -2624,3 +2624,36 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   font: 820 25px/1.1 var(--font-numbers);
   letter-spacing: -.025em;
 }
+
+/* Actividad reciente: encabezado fijo y desplazamiento independiente del historial */
+.inventory-content .activity-card {
+  display: flex;
+  flex-direction: column;
+}
+.inventory-content .activity-card .section-head {
+  flex: 0 0 auto;
+}
+.inventory-content .activity-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #8b7be4 #eef1f8;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.inventory-content .activity-list::-webkit-scrollbar { width: 7px; }
+.inventory-content .activity-list::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #eef1f8;
+}
+.inventory-content .activity-list::-webkit-scrollbar-thumb {
+  border: 2px solid #eef1f8;
+  border-radius: 999px;
+  background: linear-gradient(#6c4bff,#35dec7);
+}
+.inventory-content .activity-list:focus-visible {
+  outline: 2px solid rgba(108,75,255,.55);
+  outline-offset: -2px;
+}
