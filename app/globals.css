@@ -2557,7 +2557,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .notice-toast { color: #f1fffb; border-color: #2c6281; background: #0d2d4d; box-shadow: 0 16px 38px rgba(7,23,46,.28); }
 .notice-toast svg { color: #c7ff4a; }
 
-/* Indicador demostrativo: lectura nítida y advertencia integrada en el aro */
+/* Salud del activo demostrativa: lectura nítida y advertencia integrada en el aro */
 .health-orbit .health-orbit-content {
   position: relative;
   z-index: 2;
@@ -2586,7 +2586,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   left: 50%;
   bottom: -17px;
   width: max-content;
-  max-width: 126px;
+  max-width: 158px;
   margin: 0;
   padding: 5px 8px;
   border: 1px solid rgba(89,147,255,.72);

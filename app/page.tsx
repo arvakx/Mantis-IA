@@ -437,7 +437,7 @@ export default function Home() {
           <span><Badge className={`status-badge ${statusStyles[machine.status]}`}>{machine.status}</Badge></span>
           <span className="mono-value">{formatHours(machine.hours)} h</span>
           <span className={difference < 0 ? 'due-critical' : 'due-value'}>{difference < 0 ? `${Math.abs(difference)} h vencidas` : `en ${difference} h`}</span>
-          <span className="condition-cell" aria-label={`Indicador visual demostrativo: ${machine.health} de 100; fórmula pendiente de validación`}><strong>{machine.health}/100</strong><i aria-hidden="true"><b style={{ width: `${machine.health}%` }} /></i></span>
+          <span className="condition-cell" aria-label={`Salud del activo demostrativa: ${machine.health} de 100; fórmula pendiente de validación`}><strong>{machine.health}/100</strong><i aria-hidden="true"><b style={{ width: `${machine.health}%` }} /></i></span>
           <span className="row-arrow"><ChevronRight /></span>
         </button>
       );
@@ -452,7 +452,7 @@ export default function Home() {
     <aside className="detail-column">
       <article className={`machine-detail ${selectedServiceIsDue ? 'machine-detail-overdue' : ''}`}>
         <div className="detail-head"><div className="asset-code"><ScanLine /></div><div><p>{selected.id}</p><h3>{selected.name}</h3><span>{selected.manufacturer || selected.model ? `${selected.manufacturer}${selected.manufacturer && selected.model ? ' · ' : ''}${selected.model}` : selected.type}</span></div><button aria-label="Abrir ficha completa" onClick={() => setAssetProfileOpen(true)}><ArrowUpRight /></button></div>
-        <div className="detail-score detail-score-demo"><div className="score-ring" style={{ '--score': `${selected.health}%` } as React.CSSProperties}><span>{selected.health}</span></div><div><p>INDICADOR VISUAL · DEMO</p><strong>{selected.health}/100 · No validado</strong><span>Fórmula pendiente; no determina la prioridad.</span></div></div>
+        <div className="detail-score detail-score-demo"><div className="score-ring" style={{ '--score': `${selected.health}%` } as React.CSSProperties}><span>{selected.health}</span></div><div><p>SALUD DEL ACTIVO · DEMO</p><strong>{selected.health}/100 · No validado</strong><span>Fórmula pendiente; no determina la prioridad.</span></div></div>
         <div className={`service-state-banner ${selectedServiceIsDue ? 'overdue' : 'upcoming'}`}>{selectedServiceIsDue ? <AlertTriangle /> : <Clock3 />}<div><span>{selectedServiceDelta < 0 ? 'MANTENIMIENTO VENCIDO' : selectedServiceDelta === 0 ? 'MANTENIMIENTO REQUERIDO' : 'SERVICIO PROGRAMADO'}</span><strong>{selectedServiceDelta < 0 ? `${formatHours(Math.abs(selectedServiceDelta))} h vencidas` : selectedServiceDelta === 0 ? 'Debe realizarse ahora' : `${formatHours(selectedServiceDelta)} h restantes`}</strong><small>{selectedServiceIsDue ? `Venció a las ${formatHours(selectedNextServiceAt)} h` : `Programado a las ${formatHours(selectedNextServiceAt)} h`}</small></div></div>
         <div className="detail-stats detail-stats-four"><div><span>HORAS ACTUALES</span><strong>{formatHours(selected.hours)} h</strong></div><div><span>ÚLTIMO SERVICIO</span><strong>{formatHours(selected.lastServiceHours)} h</strong></div><div><span>INTERVALO</span><strong>{formatHours(selected.maintenanceInterval)} h</strong></div><div className={selectedServiceIsDue ? 'service-deadline-expired' : ''}><span>{selectedServiceIsDue ? 'VENCIÓ A LAS' : 'PRÓXIMO SERVICIO'}</span><strong>{formatHours(selectedNextServiceAt)} h</strong></div></div>
         <div className="next-task"><div className="task-heading"><span>{selectedServiceIsDue ? 'TAREA PENDIENTE' : 'PRÓXIMA TAREA'}</span><Badge variant="outline">Preventivo</Badge></div><strong>{selected.nextTask}</strong><p>{selectedServiceDelta < 0 ? `Debió ejecutarse a las ${formatHours(selectedNextServiceAt)} h y acumula ${formatHours(Math.abs(selectedServiceDelta))} h de retraso.` : selectedServiceDelta === 0 ? `Debe ejecutarse ahora, al alcanzar las ${formatHours(selectedNextServiceAt)} h.` : `Programada para las ${formatHours(selectedNextServiceAt)} h. Último servicio: ${selected.lastService}.`}</p><div className="task-progress"><span style={{ width: `${getServiceProgress(selected)}%` }} /></div></div>
@@ -533,7 +533,7 @@ export default function Home() {
                 <div className="visual-hero-copy">
                   <Badge className="hero-status"><Clock3 /> PLAN DEL TURNO</Badge>
                   <h2><em>{attentionCount}</em> {attentionCount === 1 ? 'activo requiere' : 'activos requieren'}<br />una decisión <strong>ahora.</strong></h2>
-                  <p>Orden calculado con las horas de uso y los intervalos preventivos registrados. El indicador visual demostrativo no modifica la prioridad.</p>
+                  <p>Orden calculado con las horas de uso y los intervalos preventivos registrados. La salud del activo es demostrativa y no modifica la prioridad.</p>
                   <div className="hero-actions"><Button className="turn-inventory-button" onClick={() => setActiveView('machines')}><Gauge data-icon="inline-start" /> Abrir inventario</Button><Button variant="ghost" className="hero-case-button" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Nuevo caso RCM</Button></div>
                 </div>
                 <div className="decision-basis">
@@ -560,7 +560,7 @@ export default function Home() {
                           <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
                         </div>
                       </div>
-                      <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties} aria-label={`Indicador demostrativo: ${machine.health} de 100. No define la prioridad.`}><div className="health-orbit-content"><strong>{machine.health}</strong><span>Indicador demo</span><small className="orbit-status-note">No define prioridad</small></div><i className="orbit-dot" /></div>
+                      <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties} aria-label={`Salud del activo demostrativa: ${machine.health} de 100. No define la prioridad.`}><div className="health-orbit-content"><strong>{machine.health}</strong><span>Salud del activo</span><small className="orbit-status-note">Demo · no define prioridad</small></div><i className="orbit-dot" /></div>
                       <div className="technical-grid" aria-hidden="true" />
                       <div className="priority-image-glow" aria-hidden="true" />
                     </article>
@@ -605,7 +605,7 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="machine-table" aria-label="Inventario de máquinas">
-                    <div className="machine-row table-head"><span>MÁQUINA</span><span>ESTADO</span><span>HORAS</span><span>PRÓXIMO SERVICIO</span><span>INDICADOR DEMO</span><span /></div>
+                    <div className="machine-row table-head"><span>MÁQUINA</span><span>ESTADO</span><span>HORAS</span><span>PRÓXIMO SERVICIO</span><span>SALUD DEL ACTIVO</span><span /></div>
                     {renderMachineRows(filteredMachines)}
                   </div>
                 </article>
