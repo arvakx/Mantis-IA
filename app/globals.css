@@ -2657,3 +2657,115 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   outline: 2px solid rgba(108,75,255,.55);
   outline-offset: -2px;
 }
+
+/* Tabla de máquinas: columnas elásticas sin recortes ni desbordamiento lateral */
+.inventory-panel {
+  container-name: machine-inventory;
+  container-type: inline-size;
+}
+
+.inventory-panel .machine-table {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.inventory-panel .machine-row {
+  box-sizing: border-box;
+  grid-template-columns:
+    minmax(220px,1.62fr)
+    minmax(108px,.72fr)
+    minmax(72px,.45fr)
+    minmax(108px,.76fr)
+    minmax(112px,.8fr)
+    32px;
+  gap: 8px;
+  padding-right: 12px;
+  padding-left: 18px;
+}
+
+.inventory-panel .machine-row > span:last-child {
+  justify-self: end;
+}
+
+.inventory-panel .machine-identity small {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container machine-inventory (max-width: 900px) {
+  .inventory-panel .machine-row {
+    grid-template-columns:
+      minmax(190px,1.55fr)
+      minmax(102px,.72fr)
+      68px
+      minmax(98px,.74fr)
+      minmax(104px,.78fr)
+      30px;
+    gap: 6px;
+    padding-right: 9px;
+    padding-left: 15px;
+  }
+
+  .inventory-panel .machine-identity { gap: 9px; }
+  .inventory-panel .machine-identity i { width: 40px; height: 40px; }
+  .inventory-panel .machine-identity strong { font-size: 15px; }
+  .inventory-panel .machine-identity small { font-size: 11px; }
+  .inventory-panel .condition-cell { grid-template-columns: 46px minmax(42px,1fr); gap: 7px; }
+}
+
+@media (max-width: 680px) {
+  .inventory-panel .machine-row {
+    grid-template-columns: minmax(0,1fr) auto 32px;
+    gap: 8px;
+    padding: 10px 13px 10px 17px;
+  }
+}
+
+/* Ficha lateral: aprovecha el ancho y nunca oculta sus controles inferiores */
+.detail-signal-grid {
+  min-width: 0;
+}
+
+@media (min-width: 1201px) {
+  .inventory-content .machine-detail {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-color: #8b7be4 transparent;
+    scrollbar-width: thin;
+  }
+
+  .inventory-content .detail-signal-grid {
+    display: grid;
+    grid-template-columns: minmax(0,1.08fr) minmax(0,.92fr);
+    gap: 6px;
+    margin: 6px 0;
+  }
+
+  .inventory-content .detail-signal-grid .detail-score,
+  .inventory-content .detail-signal-grid .service-state-banner {
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 7px 8px;
+  }
+
+  .inventory-content .detail-signal-grid .detail-score { gap: 8px; }
+  .inventory-content .detail-signal-grid .score-ring { width: 46px; height: 46px; }
+  .inventory-content .detail-signal-grid .score-ring::after { inset: 5px; }
+  .inventory-content .detail-signal-grid .score-ring span { font-size: 19px; }
+  .inventory-content .detail-signal-grid .detail-score > div:last-child,
+  .inventory-content .detail-signal-grid .service-state-banner > div { min-width: 0; }
+  .inventory-content .detail-signal-grid .detail-score p,
+  .inventory-content .detail-signal-grid .detail-score strong,
+  .inventory-content .detail-signal-grid .detail-score > div:last-child > span,
+  .inventory-content .detail-signal-grid .service-state-banner span,
+  .inventory-content .detail-signal-grid .service-state-banner strong,
+  .inventory-content .detail-signal-grid .service-state-banner small {
+    overflow-wrap: anywhere;
+  }
+}
