@@ -2377,42 +2377,42 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   flex: 0 0 56px;
   border-radius: 18px 18px 18px 6px;
   background: linear-gradient(145deg,#10264a,#07172e);
-  box-shadow: 0 0 0 1px rgba(53,222,199,.48),0 12px 34px rgba(53,222,199,.26);
+  box-shadow: 0 0 0 1px rgba(8,188,235,.55),0 12px 34px rgba(8,101,242,.28);
 }
-.brand-mark::after { inset: 4px; border-color: rgba(199,255,74,.27); border-radius: 14px 14px 14px 4px; }
-.brand-mark img { position: relative; z-index: 1; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(53,222,199,.25)); }
+.brand-mark::after { inset: 4px; border-color: rgba(8,188,235,.34); border-radius: 14px 14px 14px 4px; }
+.brand-mark img { position: relative; z-index: 1; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 0 9px rgba(8,188,235,.3)); }
 .brand-lockup p {
   color: #ffffff;
-  background: linear-gradient(100deg,#c7ff4a 0%,#35dec7 48%,#8b72ff 100%);
+  background: linear-gradient(100deg,#08bceb 0%,#0865f2 58%,#69dcff 100%);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .brand-lockup span { color: #d0dbeb; font-size: 12.5px; font-weight: 550; line-height: 1.35; }
 .mobile-brand { display: none; align-items: center; gap: 7px; flex: 0 0 auto; }
-.mobile-brand img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 7px rgba(53,222,199,.2)); }
+.mobile-brand img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 7px rgba(8,188,235,.28)); }
 .mobile-brand span {
-  background: linear-gradient(100deg,#83d92f,#20bda7 50%,#6c4bff 100%);
+  background: linear-gradient(100deg,#08bceb,#0865f2 60%,#69dcff 100%);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   font: 800 17px/1 var(--font-display);
   letter-spacing: -.035em;
 }
-.case-brand > span img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 0 7px rgba(53,222,199,.2)); }
-.case-brand > span { border: 1px solid rgba(53,222,199,.38); background: linear-gradient(145deg,#10264a,#07172e); }
+.case-brand > span img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 0 7px rgba(8,188,235,.28)); }
+.case-brand > span { border: 1px solid rgba(8,188,235,.46); background: linear-gradient(145deg,#10264a,#07172e); }
 .case-brand strong {
-  background: linear-gradient(100deg,#c7ff4a,#35dec7 52%,#8b72ff);
+  background: linear-gradient(100deg,#08bceb,#0865f2 58%,#69dcff);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.auth-brand-mark { background: linear-gradient(145deg,#10264a,#07172e); box-shadow: 0 0 0 1px rgba(53,222,199,.42),0 14px 38px rgba(53,222,199,.15); }
-.auth-brand-mark::before { border-color: rgba(199,255,74,.24); }
+.auth-brand-mark { background: linear-gradient(145deg,#10264a,#07172e); box-shadow: 0 0 0 1px rgba(8,188,235,.48),0 14px 38px rgba(8,101,242,.2); }
+.auth-brand-mark::before { border-color: rgba(8,188,235,.3); }
 .auth-brand-mark img { position: relative; z-index: 1; width: 44px; height: 44px; object-fit: contain; }
 .auth-brand > div:last-child strong,
 .auth-mobile-brand > strong {
-  background: linear-gradient(100deg,#c7ff4a,#35dec7 52%,#8b72ff);
+  background: linear-gradient(100deg,#08bceb,#0865f2 58%,#69dcff);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
