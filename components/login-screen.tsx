@@ -1,6 +1,7 @@
 'use client';
 
 import { type SyntheticEvent, useState } from 'react';
+import Image from 'next/image';
 import {
   ArrowRight,
   Bot,
@@ -96,7 +97,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
         <div className="auth-grid" aria-hidden="true" />
 
         <div className="auth-brand">
-          <div className="auth-brand-mark" aria-hidden="true"><img src="/mantis-precision-arm.png" alt="" /><i /></div>
+          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} priority /><i /></div>
           <div><strong>Mantis IA</strong><span>Maintenance intelligence system</span></div>
         </div>
 
@@ -125,7 +126,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
       <section className="auth-entry">
         <div className="auth-mobile-brand">
-          <div className="auth-brand-mark" aria-hidden="true"><img src="/mantis-precision-arm.png" alt="" /><i /></div>
+          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} /><i /></div>
           <strong>Mantis IA</strong>
         </div>
 

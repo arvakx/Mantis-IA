@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, ClipboardCheck,
   ChevronRight, Clock3, FileText, Gauge, History,
@@ -462,10 +463,10 @@ export default function Home() {
       </article>
       <article className="activity-card">
         <div className="section-head compact"><div><h3>Actividad reciente</h3><p>Trazabilidad de esta máquina</p></div><button onClick={() => setAssetProfileOpen(true)}>Abrir ficha</button></div>
-        <div className="activity-list" aria-label={`Actividad reciente de ${selected.name}`} tabIndex={selectedActivityItems.length > 1 ? 0 : undefined}>
+        <section className="activity-list" aria-label={`Actividad reciente de ${selected.name}`}>
           {selectedActivityItems.map((item) => <div className="activity-item" key={`${item.kind}-${item.id}`}><span className={`activity-dot ${item.kind === 'maintenance' ? 'success' : item.kind === 'rcm' ? 'violet' : 'warning'}`}>{item.kind === 'maintenance' ? <Wrench /> : item.kind === 'rcm' ? <ClipboardCheck /> : <Clock3 />}</span><div><strong>{item.title}</strong><p>{item.detail} · {item.kind === 'maintenance' ? formatMaintenanceDate(item.at) : item.kind === 'reading' ? formatReadingDate(item.at) : formatMaintenanceDate(item.at)}</p></div></div>)}
           {selectedActivityItems.length === 0 && <div className="activity-empty"><Clock3 /><strong>Sin actividad registrada</strong><span>Las lecturas, servicios y casos RCM aparecerán aquí.</span></div>}
-        </div>
+        </section>
       </article>
     </aside>
   );
@@ -474,7 +475,7 @@ export default function Home() {
     <main className="mantis-shell">
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true"><img src="/mantis-precision-arm.png" alt="" /></div>
+          <div className="brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={48} height={48} priority /></div>
           <div><p>Mantis IA</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
@@ -521,7 +522,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div className="mobile-brand" aria-label="Mantis IA"><img src="/mantis-precision-arm.png" alt="" /><span>Mantis IA</span></div>
+            <div className="mobile-brand" aria-label="Mantis IA"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis IA</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Centro operativo' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Prioridades del turno' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Identifica qué atender primero y actúa con criterios trazables.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
           </div>
           <div className="top-actions">
