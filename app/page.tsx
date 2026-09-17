@@ -361,6 +361,7 @@ export default function Home() {
   }
 
   function saveMaintenanceRecord(record: MaintenanceRecord) {
+    const isCorrection = maintenanceRecords.some((item) => item.id === record.id);
     setMachines((current) => current.map((machine) => {
       if (machine.id !== record.machineId || !record.resetsPreventivePlan) return machine;
       return {
@@ -370,9 +371,13 @@ export default function Home() {
         status: calculateMachineStatus(machine.hours, record.serviceHours, machine.maintenanceInterval),
       };
     }));
-    setMaintenanceRecords((current) => [record, ...current]);
+    setMaintenanceRecords((current) => isCorrection
+      ? current.map((item) => item.id === record.id ? record : item)
+      : [record, ...current]);
     setMaintenanceDialogOpen(false);
-    setNotice(record.resetsPreventivePlan
+    setNotice(isCorrection
+      ? `Último mantenimiento corregido en ${record.machineId}`
+      : record.resetsPreventivePlan
       ? `Mantenimiento guardado y ciclo preventivo actualizado en ${record.machineId}`
       : `Mantenimiento guardado sin modificar el ciclo de ${record.machineId}`);
     window.setTimeout(() => setNotice(null), 3200);
@@ -651,6 +656,13 @@ export default function Home() {
       {maintenanceDialogOpen && (
         <MaintenanceRecordDialog
           machine={selected}
+          correctableRecord={selectedMaintenanceRecords.find((record) => record.resetsPreventivePlan && record.serviceHours === selected.lastServiceHours)}
+          correctionMinimumHours={Math.max(
+            initialMachines.find((machine) => machine.id === selected.id)?.lastServiceHours ?? 0,
+            ...selectedMaintenanceRecords
+              .filter((record) => record.resetsPreventivePlan && record.serviceHours < selected.lastServiceHours)
+              .map((record) => record.serviceHours),
+          )}
           open
           onOpenChange={setMaintenanceDialogOpen}
           onSave={saveMaintenanceRecord}

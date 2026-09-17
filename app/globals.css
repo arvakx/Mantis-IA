@@ -1418,6 +1418,8 @@ button.machine-row.selected { box-shadow: inset 4px 0 #7657ff; }
 .maintenance-result-preview.reset { color: #087469; border-color: #9eddd4; background: linear-gradient(110deg,#f2fffc,#e6faf6); }
 .maintenance-result-preview.unchanged { color: #5e6577; border-color: #d6dce8; background: #f7f9fd; }
 .maintenance-result-preview.invalid { color: #b4233f; border-color: #f2a7b5; background: linear-gradient(110deg,#fff7f8,#ffedf1); }
+.maintenance-result-preview.correction { color: #78530a; border-color: #ebcc78; background: linear-gradient(110deg,#fffaf0,#fff3d6); }
+.maintenance-scheduled-hours { align-self: flex-start; color: #6242d9; font-size: 12px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .maintenance-caution,.maintenance-error { display: flex; align-items: flex-start; gap: 9px; margin-top: 13px; padding: 13px 15px; border: 1px solid; border-radius: 12px; font-size: 13px; line-height: 1.45; }
 .maintenance-caution { color: #76560a; border-color: #ead084; background: #fff8dc; }
 .maintenance-error { color: #a63049; border-color: #f0b7c2; background: #ffedf1; font-weight: 700; }

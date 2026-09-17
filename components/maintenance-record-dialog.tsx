@@ -44,6 +44,8 @@ import type { MaintenanceRecord, MaintenanceType } from '@/lib/maintenance-recor
 
 type MaintenanceRecordDialogProps = {
   machine: Machine;
+  correctableRecord?: MaintenanceRecord;
+  correctionMinimumHours?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (record: MaintenanceRecord) => void;
@@ -86,6 +88,8 @@ function getInitialForm(machine: Machine): MaintenanceForm {
 
 export function MaintenanceRecordDialog({
   machine,
+  correctableRecord,
+  correctionMinimumHours = machine.lastServiceHours,
   open,
   onOpenChange,
   onSave,
@@ -93,13 +97,22 @@ export function MaintenanceRecordDialog({
   const [form, setForm] = useState<MaintenanceForm>(() => getInitialForm(machine));
   const [error, setError] = useState<string | null>(null);
   const serviceHours = Number(form.serviceHours);
+  const isCorrectingLatestRecord = Boolean(
+    correctableRecord
+    && correctableRecord.resetsPreventivePlan
+    && correctableRecord.serviceHours === machine.lastServiceHours
+    && serviceHours < machine.lastServiceHours,
+  );
+  const minimumAllowedHours = isCorrectingLatestRecord
+    ? correctionMinimumHours
+    : machine.lastServiceHours;
   const serviceHoursAreValid = Number.isFinite(serviceHours)
-    && serviceHours >= machine.lastServiceHours
+    && serviceHours >= minimumAllowedHours
     && serviceHours <= machine.hours;
   const serviceHoursValidationMessage = !form.serviceHours.trim() || !Number.isFinite(serviceHours)
     ? 'Escribe una lectura válida.'
-    : serviceHours < machine.lastServiceHours
-      ? `No puede ser menor que el último servicio (${formatHours(machine.lastServiceHours)} h).`
+    : serviceHours < minimumAllowedHours
+      ? `No puede ser menor que el servicio anterior (${formatHours(minimumAllowedHours)} h).`
       : serviceHours > machine.hours
         ? `No puede superar el horómetro actual (${formatHours(machine.hours)} h).`
         : null;
@@ -137,7 +150,7 @@ export function MaintenanceRecordDialog({
       return;
     }
     if (!serviceHoursAreValid) {
-      setError(`Las horas del servicio deben estar entre ${formatHours(machine.lastServiceHours)} h y ${formatHours(machine.hours)} h.`);
+      setError(`Las horas del servicio deben estar entre ${formatHours(minimumAllowedHours)} h y ${formatHours(machine.hours)} h.`);
       return;
     }
     if (Number.isNaN(performedAt.getTime()) || performedAt.getTime() > Date.now() + 5 * 60_000) {
@@ -145,7 +158,9 @@ export function MaintenanceRecordDialog({
       return;
     }
 
-    const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    const id = isCorrectingLatestRecord
+      ? correctableRecord!.id
+      : typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : `maintenance-${Date.now()}`;
 
@@ -189,7 +204,16 @@ export function MaintenanceRecordDialog({
           <div className="maintenance-form-grid">
             <label className="form-field" htmlFor="maintenance-type"><span><Wrench /> Tipo de intervención</span><NativeSelect id="maintenance-type" className="form-native-select" value={form.maintenanceType} onChange={(event) => changeMaintenanceType(event.target.value as MaintenanceType)}><NativeSelectOption value="Preventivo">Preventivo</NativeSelectOption><NativeSelectOption value="Correctivo">Correctivo</NativeSelectOption><NativeSelectOption value="Inspección">Inspección</NativeSelectOption></NativeSelect><small>El tipo no determina por sí solo si se reinicia el plan.</small></label>
             <label className="form-field" htmlFor="maintenance-date"><span><CalendarDays /> Fecha y hora de ejecución</span><Input id="maintenance-date" type="datetime-local" max={toLocalDateTimeValue(new Date())} value={form.performedAt} onChange={(event) => update('performedAt', event.target.value)} /></label>
-            <label className="form-field" htmlFor="maintenance-hours"><span><Gauge /> Horas al realizar el servicio</span><Input id="maintenance-hours" type="number" min={machine.lastServiceHours} max={machine.hours} step="0.1" value={form.serviceHours} aria-invalid={!serviceHoursAreValid} aria-describedby="maintenance-hours-help" onChange={(event) => update('serviceHours', event.target.value)} /><small id="maintenance-hours-help">No modifica el horómetro actual; ubica la intervención en la línea de tiempo.</small></label>
+            <label className="form-field" htmlFor="maintenance-hours">
+              <span><Gauge /> Horas al realizar el servicio</span>
+              <Input id="maintenance-hours" type="number" min={correctableRecord ? correctionMinimumHours : machine.lastServiceHours} max={machine.hours} step="0.1" value={form.serviceHours} aria-invalid={!serviceHoursAreValid} aria-describedby="maintenance-hours-help" onChange={(event) => update('serviceHours', event.target.value)} />
+              <small id="maintenance-hours-help">No modifica el horómetro actual; ubica la intervención en la línea de tiempo.</small>
+              {correctableRecord && correctionMinimumHours + machine.maintenanceInterval <= machine.hours && (
+                <button className="maintenance-scheduled-hours" type="button" onClick={() => update('serviceHours', String(correctionMinimumHours + machine.maintenanceInterval))}>
+                  Usar hora programada: {formatHours(correctionMinimumHours + machine.maintenanceInterval)} h
+                </button>
+              )}
+            </label>
             <label className="form-field" htmlFor="maintenance-technician"><span><UserRound /> Técnico responsable</span><Input id="maintenance-technician" value={form.technician} onChange={(event) => update('technician', event.target.value)} placeholder="Ej. Carlos Pérez" /></label>
             <label className="form-field maintenance-full" htmlFor="maintenance-task"><span><ClipboardCheck /> Tarea ejecutada</span><Input id="maintenance-task" value={form.completedTask} onChange={(event) => update('completedTask', event.target.value)} placeholder="Describe la intervención completada" /></label>
             <label className="form-field maintenance-full" htmlFor="maintenance-summary"><span><CheckCircle2 /> Trabajo realizado</span><Textarea id="maintenance-summary" value={form.workSummary} onChange={(event) => update('workSummary', event.target.value)} placeholder="Explica concretamente qué se inspeccionó, ajustó, limpió o reemplazó." /></label>
@@ -204,12 +228,12 @@ export function MaintenanceRecordDialog({
             </label>
           </div>
 
-          <div className={`maintenance-result-preview ${!serviceHoursAreValid ? 'invalid' : form.resetsPreventivePlan ? 'reset' : 'unchanged'}`}>
-            {!serviceHoursAreValid ? <AlertTriangle /> : <RotateCcw />}
+          <div className={`maintenance-result-preview ${!serviceHoursAreValid ? 'invalid' : isCorrectingLatestRecord ? 'correction' : form.resetsPreventivePlan ? 'reset' : 'unchanged'}`}>
+            {!serviceHoursAreValid ? <AlertTriangle /> : isCorrectingLatestRecord ? <ClipboardCheck /> : <RotateCcw />}
             <div>
-              <span>RESULTADO AL GUARDAR</span>
+              <span>{isCorrectingLatestRecord ? 'CORRECCIÓN DEL ÚLTIMO REGISTRO' : 'RESULTADO AL GUARDAR'}</span>
               <strong>{!serviceHoursAreValid ? 'Revisa las horas del servicio' : form.resetsPreventivePlan ? `Próximo servicio a las ${formatHours(projectedNextService)} h` : 'El ciclo preventivo no cambiará'}</strong>
-              <small>{serviceHoursValidationMessage ?? (form.resetsPreventivePlan ? `El estado calculado quedará como “${projectedStatus}”.` : `La máquina conservará su estado “${machine.status}” y su base de ${formatHours(machine.lastServiceHours)} h.`)}</small>
+              <small>{serviceHoursValidationMessage ?? (isCorrectingLatestRecord ? `Reemplazará el servicio guardado a las ${formatHours(machine.lastServiceHours)} h; no creará un duplicado.` : form.resetsPreventivePlan ? `El estado calculado quedará como “${projectedStatus}”.` : `La máquina conservará su estado “${machine.status}” y su base de ${formatHours(machine.lastServiceHours)} h.`)}</small>
             </div>
           </div>
 
