@@ -482,7 +482,9 @@ export default function Home() {
 
   function updateDocument(document: AssetDocument) {
     setDocuments((current) => current.map((item) => item.id === document.id ? document : item));
-    setNotice(`${document.id} validado por ${document.validatedBy}`);
+    setNotice(document.status === 'Vigente'
+      ? `${document.id} validado por ${document.validatedBy}`
+      : `${document.id} volvió a revisión pendiente`);
     window.setTimeout(() => setNotice(null), 2800);
   }
 

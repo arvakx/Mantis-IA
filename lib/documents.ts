@@ -15,6 +15,12 @@ export type AssetDocument = {
   validatedBy?: string;
   validatedAt?: string;
   validationNote?: string;
+  validationHistory?: Array<{
+    action: 'Validado' | 'Actualizado' | 'Reabierto';
+    responsible: string;
+    at: string;
+    note?: string;
+  }>;
 };
 
 export const initialDocuments: AssetDocument[] = [

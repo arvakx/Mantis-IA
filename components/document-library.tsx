@@ -5,6 +5,7 @@ import { CheckCircle2, Clock3, Eye, FileCheck2, FileText, FolderOpen, Plus, Sear
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -78,12 +79,38 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
   function validateDocument(event: React.FormEvent) {
     event.preventDefault();
     if (!reviewing || !reviewer.trim() || !evidenceConfirmed) return;
+    const now = new Date().toISOString();
     onUpdate({
       ...reviewing,
       status: 'Vigente',
       validatedBy: reviewer.trim(),
-      validatedAt: new Date().toISOString(),
+      validatedAt: now,
       validationNote: validationNote.trim(),
+      validationHistory: [...(reviewing.validationHistory ?? []), {
+        action: reviewing.status === 'Vigente' ? 'Actualizado' : 'Validado',
+        responsible: reviewer.trim(),
+        at: now,
+        note: validationNote.trim(),
+      }],
+    });
+    setReviewing(null);
+  }
+
+  function reopenValidation() {
+    if (!reviewing) return;
+    const now = new Date().toISOString();
+    onUpdate({
+      ...reviewing,
+      status: 'Pendiente de validación',
+      validationHistory: [...(reviewing.validationHistory ?? []), {
+        action: 'Reabierto',
+        responsible: reviewer.trim() || reviewing.validatedBy || 'Responsable no indicado',
+        at: now,
+        note: validationNote.trim() || 'Validación reabierta para corrección.',
+      }],
+      validatedBy: undefined,
+      validatedAt: undefined,
+      validationNote: undefined,
     });
     setReviewing(null);
   }
@@ -162,8 +189,19 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
             <label className="document-validation-check"><input type="checkbox" checked={evidenceConfirmed} onChange={(event) => setEvidenceConfirmed(event.target.checked)} /><span><strong>Confirmo que revisé el documento y su fuente</strong><small>Verifiqué que el activo, la categoría, la versión y la procedencia coinciden con la evidencia disponible.</small></span></label>
             <div className="document-form-field"><Label htmlFor="document-reviewer">Persona que valida</Label><Input id="document-reviewer" required value={reviewer} onChange={(event) => setReviewer(event.target.value)} placeholder="Nombre del técnico, docente o responsable" /></div>
             <div className="document-form-field"><Label htmlFor="document-validation-note">Nota de validación (opcional)</Label><Input id="document-validation-note" value={validationNote} onChange={(event) => setValidationNote(event.target.value)} placeholder="Ej. Coincide con el manual físico entregado por el fabricante" /></div>
-            {reviewing.status === 'Vigente' && reviewing.validatedBy && <div className="document-already-valid"><CheckCircle2 /><span>Validado por <strong>{reviewing.validatedBy}</strong>{reviewing.validatedAt ? ` el ${formatDocumentDate(reviewing.validatedAt)}` : ''}.</span></div>}
-            <DialogFooter className="document-dialog-footer"><Button type="button" variant="outline" onClick={() => setReviewing(null)}>Cerrar</Button><Button type="submit" disabled={!evidenceConfirmed || !reviewer.trim()}><ShieldCheck data-icon="inline-start" /> Marcar como vigente</Button></DialogFooter>
+            {reviewing.status === 'Vigente' && reviewing.validatedBy && <div className="document-already-valid"><CheckCircle2 /><span>Validado por <strong>{reviewing.validatedBy}</strong>{reviewing.validatedAt ? ` el ${formatDocumentDate(reviewing.validatedAt)}` : ''}. Puedes corregir el responsable o la nota sin perder la trazabilidad.</span></div>}
+            {reviewing.validationHistory && reviewing.validationHistory.length > 0 && <details className="document-validation-history"><summary>Ver historial de validación ({reviewing.validationHistory.length})</summary>{reviewing.validationHistory.slice().reverse().map((entry, index) => <div key={`${entry.at}-${index}`}><strong>{entry.action}</strong><span>{entry.responsible} · {formatDocumentDate(entry.at)}</span>{entry.note && <small>{entry.note}</small>}</div>)}</details>}
+            <DialogFooter className="document-dialog-footer document-review-footer">
+              {reviewing.status === 'Vigente' && <AlertDialog>
+                <AlertDialogTrigger render={<Button type="button" variant="outline" className="document-reopen-trigger" />}>Reabrir validación</AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader><AlertDialogTitle>¿Reabrir esta validación?</AlertDialogTitle><AlertDialogDescription>El documento volverá a “Pendiente de validación”. No se eliminará el archivo ni el historial de quién lo validó anteriormente.</AlertDialogDescription></AlertDialogHeader>
+                  <AlertDialogFooter><AlertDialogCancel>Conservar vigente</AlertDialogCancel><AlertDialogAction onClick={reopenValidation}>Sí, reabrir</AlertDialogAction></AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>}
+              <span className="document-review-footer-spacer" />
+              <Button type="button" variant="outline" onClick={() => setReviewing(null)}>Cerrar</Button><Button type="submit" disabled={!evidenceConfirmed || !reviewer.trim()}><ShieldCheck data-icon="inline-start" /> {reviewing.status === 'Vigente' ? 'Actualizar validación' : 'Marcar como vigente'}</Button>
+            </DialogFooter>
           </form>}
         </DialogContent>
       </Dialog>
