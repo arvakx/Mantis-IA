@@ -77,6 +77,8 @@ const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 // Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
 const AI_FEATURES_ENABLED = false;
+// Se conserva para pruebas internas, pero no se muestra en la interfaz normal.
+const DEMO_RESET_VISIBLE = false;
 
 type StoredMachine = Omit<Machine, 'lastServiceHours' | 'maintenanceInterval' | 'manufacturer' | 'model' | 'serialNumber'> & {
   lastServiceHours?: number;
@@ -600,7 +602,7 @@ export default function Home() {
           {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
             <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
           </button>}
-          <button className="nav-item reset-demo-nav" type="button" aria-label="Reiniciar escenario demostrativo" title="Volver a los datos iniciales de la demostración" onClick={() => setResetDemoOpen(true)}><RotateCcw aria-hidden="true" /><span>Reiniciar demo</span></button>
+          {DEMO_RESET_VISIBLE && <button className="nav-item reset-demo-nav" type="button" aria-label="Reiniciar escenario demostrativo" title="Volver a los datos iniciales de la demostración" onClick={() => setResetDemoOpen(true)}><RotateCcw aria-hidden="true" /><span>Reiniciar demo</span></button>}
           <button hidden data-future-feature="settings" className="nav-item"><Settings aria-hidden="true" /><span>Configuración</span></button>
         </nav>
 
