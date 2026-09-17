@@ -2820,20 +2820,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .document-row > span { min-width: 0; }
 .document-row b,.document-row small { display: block; }
 .document-row b { color: #17243d; font-size: 13px; font-weight:780; }
-.document-row small { margin-top: 4px; overflow: hidden; color: #596a84; font-size: 11.5px; font-weight:520; text-overflow: ellipsis; white-space: nowrap; }
+.document-row small { margin-top: 4px; overflow: hidden; color: #3f506c; font-size: 12px; font-weight:680; text-overflow: ellipsis; white-space: nowrap; }
 .document-main { display: flex; align-items: center; gap: 11px; }
 .document-main > span { min-width: 0; }
 .document-main > i { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; color: #5f44e7; border-radius: 12px; background: #ebe7ff; }
 .document-main > i svg { width: 20px; }
 .document-main strong,.document-main em { display: block; }
 .document-main strong { overflow: hidden; color: #081630; font-size: 15px; font-weight:800; text-overflow: ellipsis; white-space: nowrap; }
-.document-main em { margin-top: 4px; overflow: hidden; color: #718098; font-size: 10.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.document-status { display: inline-flex; gap: 5px; border: 1px solid; font-size: 10px; white-space: nowrap; }
+.document-main em { margin-top: 5px; overflow: hidden; color: #52627b; font-size: 11.5px; font-style: normal; font-weight:620; text-overflow: ellipsis; white-space: nowrap; }
+.document-status { display: inline-flex; gap: 5px; border: 1px solid; font-size: 10.5px; font-weight:780; white-space: nowrap; }
 .document-status svg { width: 13px; height: 13px; }
 .document-valid { color: #087f70; border-color: #9be2d7; background: #e3faf6; }
 .document-pending { color: #8a5a00; border-color: #f1d18a; background: #fff6dd; }
 .document-expired { color: #c92e4b; border-color: #ffb1c0; background: #fff0f3; }
-.document-review-button { gap: 5px; height: 34px; color: #5639dc; border-color: #d8d0ff; background: #faf9ff; font-size: 11px; }
+.document-review-button { gap: 5px; height: 34px; color: #4b2fce; border-color: #cfc4ff; background: #f8f6ff; font-size: 11.5px; font-weight:750; }
 .document-review-button svg { width: 14px; }
 .document-empty { display: grid; min-height: 210px; place-items: center; align-content: center; color: #73829a; }
 .document-empty svg { margin-bottom: 8px; }
@@ -2849,7 +2849,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .document-dialog-brand small { color: #66e8d6; font: 800 10px/1 var(--font-tech); letter-spacing: .08em; }
 .document-dialog-brand strong { margin-top: 4px; font: 780 21px/1.05 var(--font-display); }
 .document-dialog-brand.review > span { color: white; background: linear-gradient(145deg,#6c4bff,#35dec7); }
-.document-dialog [data-slot='dialog-description'] { margin: 0; color: #66758d; line-height: 1.45; }
+.document-dialog [data-slot='dialog-description'] { margin: 0; color: #46566f; font-size:13px; font-weight:620; line-height: 1.5; }
 .document-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .document-form-field { display: grid; gap: 6px; }
 .document-form-wide { grid-column: 1 / -1; }
@@ -2867,20 +2867,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .document-review-file > svg { width: 38px; height: 38px; padding: 9px; color: #5f44e7; border-radius: 11px; background: #ebe7ff; }
 .document-review-file > div { min-width: 0; flex: 1; }
 .document-review-file strong,.document-review-file span { display: block; }
-.document-review-file span { margin-top: 3px; color: #728198; font-size: 11px; }
+.document-review-file span { margin-top: 4px; color: #4d5d77; font-size: 11.5px; font-weight:650; }
 .document-review-grid { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid #dce4f0; border-radius: 14px; }
 .document-review-grid > div { min-width: 0; padding: 11px 13px; border-right: 1px solid #e2e8f2; border-bottom: 1px solid #e2e8f2; }
 .document-review-grid > div:nth-child(even) { border-right: 0; }
 .document-review-grid > div:nth-last-child(-n+2) { border-bottom: 0; }
 .document-review-grid span,.document-review-grid strong { display: block; }
-.document-review-grid span { color: #74829a; font: 800 9px/1 var(--font-tech); letter-spacing: .06em; }
-.document-review-grid strong { margin-top: 5px; overflow-wrap: anywhere; color: #24324c; font-size: 12px; }
+.document-review-grid span { color: #4d5e78; font: 850 9.5px/1 var(--font-tech); letter-spacing: .065em; }
+.document-review-grid strong { margin-top: 6px; overflow-wrap: anywhere; color: #18253f; font-size: 12.5px; font-weight:780; line-height:1.35; }
 .document-validation-check { display: flex; align-items: flex-start; gap: 11px; padding: 13px 14px; border: 1px solid #bfe7df; border-radius: 14px; background: #effcf9; cursor: pointer; }
 .document-validation-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: #18aa97; }
 .document-validation-check strong,.document-validation-check small { display: block; }
-.document-validation-check strong { color: #123f3a; font-size: 13px; }
-.document-validation-check small { margin-top: 3px; color: #56736f; font-size: 11px; line-height: 1.35; }
-.document-already-valid { display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #087f70; border: 1px solid #a5e5dc; border-radius: 12px; background: #e9faf7; font-size: 12px; }
+.document-validation-check strong { color: #0e3934; font-size: 13.5px; font-weight:800; }
+.document-validation-check small { margin-top: 4px; color: #3f635e; font-size: 11.5px; font-weight:620; line-height: 1.4; }
+.document-already-valid { display: flex; align-items: center; gap: 8px; padding: 11px 12px; color: #07685d; border: 1px solid #8edbcf; border-radius: 12px; background: #e7faf6; font-size: 12px; font-weight:650; line-height:1.4; }
 .document-already-valid svg { width: 17px; }
 .document-validation-history { overflow:hidden; border:1px solid #dce4f0; border-radius:12px; background:#fbfcff; }
 .document-validation-history summary { padding:10px 12px; color:#4f3abe; font-size:12px; font-weight:750; cursor:pointer; }
