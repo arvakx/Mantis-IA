@@ -53,6 +53,7 @@ La versión actual incluye:
 - Panel demostrativo del agente Mantis IA con respuestas distintas para alertas, inspección e historial, construidas desde la máquina seleccionada.
 - Acciones reales desde el agente para registrar un servicio o abrir un caso RCM; se eliminó la simulación de tareas guardadas.
 - Atajo `Ctrl + K` para abrir y enfocar la búsqueda del inventario, navegación móvil con cierre seguro y controles inactivos fuera de la vista hasta que tengan una función real.
+- Reinicio protegido del escenario demostrativo para repetir la exposición desde un estado conocido sin borrar datos accidentalmente.
 
 Los datos incluidos de fábrica son demostrativos. Los activos creados o editados quedan guardados en el navegador del dispositivo; todavía no existe una base de datos compartida. Las siguientes fases incorporarán los datos reales validados del laboratorio, manuales técnicos, análisis RCM y la conexión controlada con el modelo de IA. La autenticación se evaluará más adelante si aporta valor fuera del experimento de feria.
 
@@ -66,4 +67,5 @@ npm run dev
 La aplicación se abre en `http://localhost:3000`.
 
 La documentación de planificación se encuentra en [`docs/`](docs/).
+El recorrido reproducible del caso principal está en [`docs/Guion_demo_compresor.md`](docs/Guion_demo_compresor.md).
 

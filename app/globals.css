@@ -1019,6 +1019,9 @@ button.machine-row.selected { box-shadow: inset 4px 0 #7657ff; }
 .nav-item.active { border-color: #28589b; background: linear-gradient(90deg,rgba(34,94,176,.55),rgba(42,104,196,.72)); box-shadow: inset 4px 0 #20e8be,0 8px 24px rgba(5,19,42,.25); }
 .nav-item.active::after { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 99px; background: #20e8be; box-shadow: 0 0 12px rgba(32,232,190,.75); }
 .rail-foot { padding: 16px; border: 1px solid rgba(39,196,175,.22); border-radius: 15px; background: radial-gradient(circle at 80% 140%,rgba(28,232,192,.26),transparent 9rem),rgba(14,39,55,.78); }
+.reset-demo-nav { margin-top: 4px; color: #96a6ba; }
+.reset-demo-nav:hover { color: #caff4d; }
+.demo-reset-dialog { border-color: #d9d4ec; box-shadow: 0 28px 80px rgba(18,25,50,.28); }
 .top-bar { height: 86px; padding-inline: 28px; }
 .top-heading { min-width: 350px; }
 .top-heading > div { min-width: 0; }

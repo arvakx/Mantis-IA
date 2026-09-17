@@ -5,7 +5,7 @@ import Image from 'next/image';
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, ClipboardCheck,
   ChevronRight, Clock3, FileText, Gauge, History,
-  LayoutDashboard, Menu, Pencil, Plus, ScanLine, Search, Send, Settings,
+  LayoutDashboard, Menu, Pencil, Plus, RotateCcw, ScanLine, Search, Send, Settings,
   ShieldCheck, Sparkles, Wrench,
 } from 'lucide-react';
 
@@ -16,6 +16,16 @@ import { MachineProfileSheet } from '@/components/machine-profile-sheet';
 import { MeterReadingDialog } from '@/components/meter-reading-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -117,6 +127,7 @@ export default function Home() {
   const [caseWorkspaceOpen, setCaseWorkspaceOpen] = useState(false);
   const [readingDialogOpen, setReadingDialogOpen] = useState(false);
   const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false);
+  const [resetDemoOpen, setResetDemoOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
@@ -383,6 +394,29 @@ export default function Home() {
     window.setTimeout(() => setNotice(null), 3200);
   }
 
+  function resetDemoScenario() {
+    window.localStorage.removeItem(MACHINES_STORAGE_KEY);
+    window.localStorage.removeItem(CASES_STORAGE_KEY);
+    window.localStorage.removeItem(READINGS_STORAGE_KEY);
+    window.localStorage.removeItem(MAINTENANCE_STORAGE_KEY);
+    setMachines(initialMachines);
+    setMaintenanceCases([]);
+    setMeterReadings([]);
+    setMaintenanceRecords([]);
+    setSelectedId('COMP-01');
+    setFilter('Todas');
+    setSearchQuery('');
+    setActiveView('overview');
+    setAssetProfileOpen(false);
+    setCaseWorkspaceOpen(false);
+    setReadingDialogOpen(false);
+    setMaintenanceDialogOpen(false);
+    setResetDemoOpen(false);
+    setMobileNavOpen(false);
+    setNotice('Escenario demostrativo restaurado');
+    window.setTimeout(() => setNotice(null), 3200);
+  }
+
   function openEditor(mode: 'create' | 'edit') {
     setEditorMode(mode);
     setAssetProfileOpen(false);
@@ -513,6 +547,7 @@ export default function Home() {
           {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
             <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
           </button>}
+          <button className="nav-item reset-demo-nav" type="button" aria-label="Reiniciar escenario demostrativo" title="Volver a los datos iniciales de la demostración" onClick={() => setResetDemoOpen(true)}><RotateCcw aria-hidden="true" /><span>Reiniciar demo</span></button>
           <button hidden data-future-feature="settings" className="nav-item"><Settings aria-hidden="true" /><span>Configuración</span></button>
         </nav>
 
@@ -627,6 +662,19 @@ export default function Home() {
       </section>
 
       {notice && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
+
+      <AlertDialog open={resetDemoOpen} onOpenChange={setResetDemoOpen}>
+        <AlertDialogContent className="demo-reset-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Reiniciar la demostración?</AlertDialogTitle>
+            <AlertDialogDescription>Se eliminarán únicamente los activos editados, lecturas, mantenimientos y casos RCM guardados localmente en este navegador. Mantis volverá al escenario inicial del compresor vencido por 47 horas.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Conservar registros</AlertDialogCancel>
+            <AlertDialogAction onClick={resetDemoScenario}>Sí, reiniciar demo</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {caseWorkspaceOpen && <MaintenanceCaseWorkspace machines={machines} onClose={() => setCaseWorkspaceOpen(false)} onSave={saveMaintenanceCase} />}
 
