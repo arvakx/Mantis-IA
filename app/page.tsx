@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, ClipboardCheck,
-  ChevronRight, Clock3, FileText, Gauge, History,
+  ChevronRight, Clock3, FileText, FolderOpen, Gauge, History,
   LayoutDashboard, Menu, Pencil, Plus, RotateCcw, ScanLine, Search, Send, Settings,
   ShieldCheck, Sparkles, Wrench,
 } from 'lucide-react';
 
 import { MachineEditorSheet } from '@/components/machine-editor-sheet';
+import { DocumentLibrary } from '@/components/document-library';
 import { MaintenanceCaseWorkspace } from '@/components/maintenance-case-workspace';
 import { MaintenanceRecordDialog } from '@/components/maintenance-record-dialog';
 import { MachineProfileSheet } from '@/components/machine-profile-sheet';
@@ -42,6 +43,7 @@ import {
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
 import { formatMaintenanceDate, formatMaintenanceDay, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
+import { initialDocuments, type AssetDocument } from '@/lib/documents';
 
 type WebMcpContext = {
   registerTool: (
@@ -57,19 +59,21 @@ type WebMcpContext = {
   ) => void | Promise<void>;
 };
 
-type ActiveView = 'overview' | 'machines';
+type ActiveView = 'overview' | 'machines' | 'documents';
 
 const navItems = [
   { id: 'overview' as const, label: 'Centro operativo', icon: LayoutDashboard },
   { id: 'machines' as const, label: 'Máquinas', icon: Gauge },
   { label: 'Mantenimiento', icon: Wrench },
   { label: 'Historial', icon: History },
+  { id: 'documents' as const, label: 'Documentación', icon: FolderOpen },
 ];
 
 const MACHINES_STORAGE_KEY = 'mantis-ia-assets-v1';
 const CASES_STORAGE_KEY = 'mantis-ia-rcm-cases-v1';
 const READINGS_STORAGE_KEY = 'mantis-ia-meter-readings-v1';
 const MAINTENANCE_STORAGE_KEY = 'mantis-ia-maintenance-records-v1';
+const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 // Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
 const AI_FEATURES_ENABLED = false;
@@ -124,6 +128,8 @@ export default function Home() {
   const [readingsReady, setReadingsReady] = useState(false);
   const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
   const [maintenanceReady, setMaintenanceReady] = useState(false);
+  const [documents, setDocuments] = useState<AssetDocument[]>(initialDocuments);
+  const [documentsReady, setDocumentsReady] = useState(false);
   const [caseWorkspaceOpen, setCaseWorkspaceOpen] = useState(false);
   const [readingDialogOpen, setReadingDialogOpen] = useState(false);
   const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false);
@@ -165,6 +171,10 @@ export default function Home() {
   const selectedMaintenanceRecords = useMemo(
     () => maintenanceRecords.filter((record) => record.machineId === selected.id),
     [maintenanceRecords, selected.id],
+  );
+  const selectedDocuments = useMemo(
+    () => documents.filter((document) => document.machineId === selected.id),
+    [documents, selected.id],
   );
   const selectedActivityItems = useMemo(() => [
     ...maintenanceRecords
@@ -269,6 +279,27 @@ export default function Home() {
     if (!maintenanceReady) return;
     window.localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(maintenanceRecords));
   }, [maintenanceReady, maintenanceRecords]);
+
+  useEffect(() => {
+    const documentsTimer = window.setTimeout(() => {
+      const saved = window.localStorage.getItem(DOCUMENTS_STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved) as AssetDocument[];
+          if (Array.isArray(parsed)) setDocuments(parsed);
+        } catch {
+          window.localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
+        }
+      }
+      setDocumentsReady(true);
+    }, 0);
+    return () => window.clearTimeout(documentsTimer);
+  }, []);
+
+  useEffect(() => {
+    if (!documentsReady) return;
+    window.localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(documents));
+  }, [documents, documentsReady]);
 
   useEffect(() => {
     function focusInventorySearch(event: KeyboardEvent) {
@@ -399,10 +430,12 @@ export default function Home() {
     window.localStorage.removeItem(CASES_STORAGE_KEY);
     window.localStorage.removeItem(READINGS_STORAGE_KEY);
     window.localStorage.removeItem(MAINTENANCE_STORAGE_KEY);
+    window.localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
     setMachines(initialMachines);
     setMaintenanceCases([]);
     setMeterReadings([]);
     setMaintenanceRecords([]);
+    setDocuments(initialDocuments);
     setSelectedId('COMP-01');
     setFilter('Todas');
     setSearchQuery('');
@@ -439,6 +472,18 @@ export default function Home() {
     setCaseWorkspaceOpen(false);
     setNotice(`${maintenanceCase.id} guardado como ${maintenanceCase.reviewStatus.toLowerCase()}`);
     window.setTimeout(() => setNotice(null), 3200);
+  }
+
+  function saveDocument(document: AssetDocument) {
+    setDocuments((current) => [document, ...current]);
+    setNotice(`${document.id} vinculado a ${document.machineId}`);
+    window.setTimeout(() => setNotice(null), 2800);
+  }
+
+  function updateDocument(document: AssetDocument) {
+    setDocuments((current) => current.map((item) => item.id === document.id ? document : item));
+    setNotice(`${document.id} validado por ${document.validatedBy}`);
+    window.setTimeout(() => setNotice(null), 2800);
   }
 
   function askAssistant(event: { preventDefault: () => void }) {
@@ -510,6 +555,12 @@ export default function Home() {
     </aside>
   );
 
+  const viewHeading = activeView === 'overview'
+    ? { breadcrumb: 'Centro operativo', title: 'Prioridades del turno', description: 'Identifica qué atender primero y actúa con criterios trazables.' }
+    : activeView === 'machines'
+      ? { breadcrumb: 'Máquinas', title: 'Inventario de activos', description: 'Registra, consulta y valida la información técnica de cada máquina.' }
+      : { breadcrumb: 'Documentación', title: 'Expedientes técnicos', description: 'Organiza la evidencia documental vinculada a cada activo.' };
+
   return (
     <main className="mantis-shell">
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
@@ -563,7 +614,7 @@ export default function Home() {
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
             <div className="mobile-brand" aria-label="Mantis IA"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis IA</span></div>
-            <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {activeView === 'overview' ? 'Centro operativo' : 'Máquinas'}</p><div className="top-title-line"><h1>{activeView === 'overview' ? 'Prioridades del turno' : 'Inventario de activos'}</h1><span>{activeView === 'overview' ? 'Identifica qué atender primero y actúa con criterios trazables.' : 'Registra, consulta y valida la información técnica de cada máquina.'}</span></div></div>
+            <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {viewHeading.breadcrumb}</p><div className="top-title-line"><h1>{viewHeading.title}</h1><span>{viewHeading.description}</span></div></div>
           </div>
           <div className="top-actions">
             <Button hidden data-future-feature="notifications" variant="ghost" size="icon" className="icon-button" aria-label="Notificaciones"><Bell /><span className="notification-dot" /></Button>
@@ -571,7 +622,7 @@ export default function Home() {
           </div>
         </header>
 
-        <div className={`content-wrap ${activeView === 'machines' ? 'inventory-content' : 'operations-content'}`}>
+        <div className={`content-wrap ${activeView === 'machines' ? 'inventory-content' : activeView === 'documents' ? 'documents-content' : 'operations-content'}`}>
           {activeView === 'overview' ? (
             <>
               <section className="visual-hero">
@@ -614,7 +665,7 @@ export default function Home() {
                 </div>
               </section>
             </>
-          ) : (
+          ) : activeView === 'machines' ? (
             <>
               <section className="inventory-intro">
                 <div className="inventory-heading">
@@ -657,6 +708,8 @@ export default function Home() {
                 {machineDetailColumn}
               </section>
             </>
+          ) : (
+            <DocumentLibrary documents={documents} machines={machines} onSave={saveDocument} onUpdate={updateDocument} />
           )}
         </div>
       </section>
@@ -682,6 +735,7 @@ export default function Home() {
         machine={selected}
         readings={selectedReadings}
         maintenanceRecords={selectedMaintenanceRecords}
+        documents={selectedDocuments}
         open={assetProfileOpen}
         onOpenChange={setAssetProfileOpen}
         assistantEnabled={AI_FEATURES_ENABLED}
@@ -690,6 +744,10 @@ export default function Home() {
           setAssistantOpen(true);
         }}
         onEdit={() => openEditor('edit')}
+        onOpenDocuments={() => {
+          setAssetProfileOpen(false);
+          setActiveView('documents');
+        }}
       />
 
       {readingDialogOpen && (

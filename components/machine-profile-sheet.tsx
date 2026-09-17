@@ -9,6 +9,7 @@ import {
   Clock3,
   Database,
   Factory,
+  FolderOpen,
   FileClock,
   Gauge,
   Hash,
@@ -31,27 +32,32 @@ import {
 import { formatHours, getNextServiceAt, getServiceProgress, type Machine, statusStyles } from '@/lib/machines';
 import { formatMaintenanceDate, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
+import { type AssetDocument } from '@/lib/documents';
 
 type MachineProfileSheetProps = {
   machine: Machine;
   readings: MeterReading[];
   maintenanceRecords: MaintenanceRecord[];
+  documents: AssetDocument[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   assistantEnabled: boolean;
   onAskAssistant: () => void;
   onEdit: () => void;
+  onOpenDocuments: () => void;
 };
 
 export function MachineProfileSheet({
   machine,
   readings,
   maintenanceRecords,
+  documents,
   open,
   onOpenChange,
   assistantEnabled,
   onAskAssistant,
   onEdit,
+  onOpenDocuments,
 }: MachineProfileSheetProps) {
   const nextServiceAt = getNextServiceAt(machine);
   const serviceDelta = nextServiceAt - machine.hours;
@@ -74,7 +80,7 @@ export function MachineProfileSheet({
       state: technicalIdentityComplete ? profileEvidenceState : 'pending',
     },
     { label: 'Plan preventivo', detail: 'Intervalo y tarea listos para revisión técnica', state: machine.dataStatus === 'Validado' ? 'ready' : 'draft' },
-    { label: 'Manual técnico', detail: 'Pendiente de cargar y referenciar', state: 'pending' },
+    { label: 'Expediente documental', detail: documents.length > 0 ? `${documents.length} documento${documents.length === 1 ? '' : 's'} vinculado${documents.length === 1 ? '' : 's'} al activo` : 'Pendiente de cargar y referenciar', state: documents.length > 0 ? 'draft' : 'pending' },
     { label: 'Historial de mantenimiento', detail: latestMaintenance ? `${maintenanceRecords.length} intervención${maintenanceRecords.length === 1 ? '' : 'es'} · Última: ${formatMaintenanceDate(latestMaintenance.performedAt)}` : 'Aún no hay intervenciones ejecutadas', state: latestMaintenance ? latestMaintenance.dataStatus === 'Validado' ? 'ready' : latestMaintenance.dataStatus === 'Demostrativo' ? 'demo' : 'draft' : 'pending' },
     { label: 'Historial de lecturas', detail: latestReading ? `${readings.length} registro${readings.length === 1 ? '' : 's'} · Último: ${formatReadingDate(latestReading.recordedAt)}` : 'Aún no hay lecturas trazables', state: readingEvidenceState },
     { label: 'Análisis RCM', detail: 'Pendiente de funciones y modos de falla validados', state: 'pending' },
@@ -247,6 +253,14 @@ export function MachineProfileSheet({
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="asset-section asset-documents-section">
+            <div className="asset-section-title">
+              <div><span>07</span><h3>Documentación vinculada</h3></div>
+              <p>Manuales, órdenes y evidencias que respaldan la información del activo.</p>
+            </div>
+            <div className="asset-document-summary"><FolderOpen /><div><strong>{documents.length} documento{documents.length === 1 ? '' : 's'} en el expediente</strong><span>{documents.length > 0 ? documents.slice(0, 2).map((document) => document.title).join(' · ') : 'Todavía no existe evidencia documental asociada.'}</span></div><Button variant="outline" onClick={onOpenDocuments}>Abrir expediente</Button></div>
           </section>
 
           <div className="asset-safety-note">
