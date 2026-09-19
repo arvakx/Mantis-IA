@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type SyntheticEvent } from 'react';
 import { CheckCircle2, Clock3, Eye, FileCheck2, FileText, FolderOpen, Plus, Search, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { type AssetDocument, type DocumentCategory, type DocumentStatus, formatDocumentDate } from '@/lib/documents';
+import { type AssetDocument, type DocumentCategory, formatDocumentDate } from '@/lib/documents';
 import { type Machine } from '@/lib/machines';
 
 type DocumentLibraryProps = {
@@ -50,7 +50,7 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
     setDialogOpen(true);
   }
 
-  function submit(event: React.FormEvent) {
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.title.trim() || !draft.machineId || !draft.responsible.trim() || !draft.source.trim()) return;
     const document: AssetDocument = {
@@ -76,7 +76,7 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
     setEvidenceConfirmed(document.status === 'Vigente');
   }
 
-  function validateDocument(event: React.FormEvent) {
+  function validateDocument(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reviewing || !reviewer.trim() || !evidenceConfirmed) return;
     const now = new Date().toISOString();
@@ -133,28 +133,30 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
         <div className="document-toolbar">
           <div><h3>Biblioteca documental</h3><p>{filtered.length} documentos visibles</p></div>
           <div className="document-controls">
-            <label className="document-search"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar documento o responsable..." /></label>
+            <label className="document-search" htmlFor="document-search"><Search aria-hidden="true" /><span className="sr-only">Buscar documento o responsable</span><input id="document-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar documento o responsable..." /></label>
             <select aria-label="Filtrar por máquina" value={machineId} onChange={(event) => setMachineId(event.target.value)}><option value="Todas">Todas las máquinas</option>{machines.map((machine) => <option value={machine.id} key={machine.id}>{machine.id} · {machine.name}</option>)}</select>
             <select aria-label="Filtrar por categoría" value={category} onChange={(event) => setCategory(event.target.value as (typeof categories)[number])}>{categories.map((item) => <option value={item} key={item}>{item}</option>)}</select>
             <Button onClick={openRegister}><Plus data-icon="inline-start" /> Registrar documento</Button>
           </div>
         </div>
 
-        <div className="document-table" role="table" aria-label="Documentos técnicos">
-          <div className="document-row document-table-head" role="row"><span>DOCUMENTO</span><span>ACTIVO</span><span>CATEGORÍA</span><span>RESPONSABLE</span><span>ESTADO</span><span /></div>
+        <table className="document-table" aria-label="Documentos técnicos">
+          <thead><tr className="document-row document-table-head"><th scope="col">DOCUMENTO</th><th scope="col">ACTIVO</th><th scope="col">CATEGORÍA</th><th scope="col">RESPONSABLE</th><th scope="col">ESTADO</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
+          <tbody>
           {filtered.map((document) => {
             const machine = machines.find((item) => item.id === document.machineId);
-            return <article className="document-row" role="row" key={document.id}>
-              <span className="document-main"><i><FileText /></i><span><strong>{document.title}</strong><small>{document.fileName} · v{document.version} · {formatDocumentDate(document.uploadedAt)}</small><em>{document.source}</em></span></span>
-              <span><b>{document.machineId}</b><small>{machine?.name ?? 'Activo no disponible'}</small></span>
-              <span><Badge variant="outline">{document.category}</Badge></span>
-              <span><b>{document.responsible}</b></span>
-              <span><Badge className={`document-status document-${document.status === 'Vigente' ? 'valid' : document.status === 'Vencido' ? 'expired' : 'pending'}`}>{document.status === 'Vigente' ? <CheckCircle2 /> : document.status === 'Vencido' ? <ShieldAlert /> : <Clock3 />}{document.status}</Badge></span>
-              <span><Button className="document-review-button" variant="outline" size="sm" onClick={() => openReview(document)}><Eye /> {document.status === 'Vigente' ? 'Ver validación' : 'Revisar'}</Button></span>
-            </article>;
+            return <tr className="document-row" key={document.id}>
+              <td className="document-main"><i><FileText /></i><span><strong>{document.title}</strong><small>{document.fileName} · v{document.version} · {formatDocumentDate(document.uploadedAt)}</small><em>{document.source}</em></span></td>
+              <td><b>{document.machineId}</b><small>{machine?.name ?? 'Activo no disponible'}</small></td>
+              <td><Badge variant="outline">{document.category}</Badge></td>
+              <td><b>{document.responsible}</b></td>
+              <td><Badge className={`document-status document-${document.status === 'Vigente' ? 'valid' : document.status === 'Vencido' ? 'expired' : 'pending'}`}>{document.status === 'Vigente' ? <CheckCircle2 /> : document.status === 'Vencido' ? <ShieldAlert /> : <Clock3 />}{document.status}</Badge></td>
+              <td><Button className="document-review-button" aria-label={`${document.status === 'Vigente' ? 'Ver validación de' : 'Revisar'} ${document.title}`} variant="outline" size="sm" onClick={() => openReview(document)}><Eye /> {document.status === 'Vigente' ? 'Ver validación' : 'Revisar'}</Button></td>
+            </tr>;
           })}
-          {filtered.length === 0 && <div className="document-empty"><FileText /><strong>No hay documentos con estos filtros</strong><span>Prueba otra búsqueda o registra la primera evidencia del activo.</span></div>}
-        </div>
+          {filtered.length === 0 && <tr><td colSpan={6}><div className="document-empty"><FileText /><strong>No hay documentos con estos filtros</strong><span>Prueba otra búsqueda o registra la primera evidencia del activo.</span></div></td></tr>}
+          </tbody>
+        </table>
       </section>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -186,7 +188,7 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
               <div><span>REGISTRADO POR</span><strong>{reviewing.responsible}</strong></div>
               <div><span>FECHA DE REGISTRO</span><strong>{formatDocumentDate(reviewing.uploadedAt)}</strong></div>
             </div>
-            <label className="document-validation-check"><input type="checkbox" checked={evidenceConfirmed} onChange={(event) => setEvidenceConfirmed(event.target.checked)} /><span><strong>Confirmo que revisé el documento y su fuente</strong><small>Verifiqué que el activo, la categoría, la versión y la procedencia coinciden con la evidencia disponible.</small></span></label>
+            <label className="document-validation-check" htmlFor="document-evidence-confirmed" aria-label="Confirmo que revisé el documento y su fuente"><input id="document-evidence-confirmed" type="checkbox" checked={evidenceConfirmed} onChange={(event) => setEvidenceConfirmed(event.target.checked)} /><span><strong>Confirmo que revisé el documento y su fuente</strong><small>Verifiqué que el activo, la categoría, la versión y la procedencia coinciden con la evidencia disponible.</small></span></label>
             <div className="document-form-field"><Label htmlFor="document-reviewer">Persona que valida</Label><Input id="document-reviewer" required value={reviewer} onChange={(event) => setReviewer(event.target.value)} placeholder="Nombre del técnico, docente o responsable" /></div>
             <div className="document-form-field"><Label htmlFor="document-validation-note">Nota de validación (opcional)</Label><Input id="document-validation-note" value={validationNote} onChange={(event) => setValidationNote(event.target.value)} placeholder="Ej. Coincide con el manual físico entregado por el fabricante" /></div>
             {reviewing.status === 'Vigente' && reviewing.validatedBy && <div className="document-already-valid"><CheckCircle2 /><span>Validado por <strong>{reviewing.validatedBy}</strong>{reviewing.validatedAt ? ` el ${formatDocumentDate(reviewing.validatedAt)}` : ''}. Puedes corregir el responsable o la nota sin perder la trazabilidad.</span></div>}

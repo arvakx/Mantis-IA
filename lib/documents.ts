@@ -54,13 +54,27 @@ export const initialDocuments: AssetDocument[] = [
     fileName: 'inspeccion-esmeriladora-demo.pdf',
     machineId: 'ESM-01',
     category: 'Seguridad',
-    status: 'Vigente',
+    status: 'Pendiente de validación',
     uploadedAt: '2026-09-17T14:20:00.000Z',
     responsible: 'Equipo Mantis',
     version: 'Demo 1.0',
     source: 'Contenido demostrativo pendiente de revisión por el laboratorio.',
   },
 ];
+
+// Corrige la referencia inicial antigua sin alterar revisiones hechas por el usuario.
+export function migrateStoredDocument(document: AssetDocument): AssetDocument {
+  const isUnreviewedDemo = document.id === 'DOC-003'
+    && document.fileName === 'inspeccion-esmeriladora-demo.pdf'
+    && document.status === 'Vigente'
+    && !document.validatedBy?.trim()
+    && !document.validatedAt
+    && !document.validationHistory?.length;
+
+  return isUnreviewedDemo
+    ? { ...document, status: 'Pendiente de validación' }
+    : document;
+}
 
 export function formatDocumentDate(value: string) {
   return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));

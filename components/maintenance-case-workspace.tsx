@@ -36,6 +36,7 @@ import type {
 
 type MaintenanceCaseWorkspaceProps = {
   machines: Machine[];
+  initialMachineId?: string;
   onClose: () => void;
   onSave: (maintenanceCase: MaintenanceCase) => void;
 };
@@ -83,9 +84,9 @@ const taskStrategyHelp: Record<TaskStrategy, string> = {
   'Rediseño': 'Modificar el equipo o el proceso cuando ninguna tarea de mantenimiento reduce suficientemente la consecuencia.',
 };
 
-export function MaintenanceCaseWorkspace({ machines, onClose, onSave }: MaintenanceCaseWorkspaceProps) {
+export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, onSave }: MaintenanceCaseWorkspaceProps) {
   const [form, setForm] = useState<CaseForm>({
-    machineId: machines[0]?.id ?? '',
+    machineId: machines.find((item) => item.id === initialMachineId)?.id ?? machines[0]?.id ?? '',
     title: '',
     observation: '',
     functionalFailure: '',

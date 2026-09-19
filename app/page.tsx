@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, ClipboardCheck,
-  ChevronRight, Clock3, FileText, FolderOpen, Gauge, History,
+  ChevronRight, Clock3, FileText, FolderOpen, Gauge,
   LayoutDashboard, Menu, Pencil, Plus, RotateCcw, ScanLine, Search, Send, Settings,
   ShieldCheck, Sparkles, Wrench,
 } from 'lucide-react';
@@ -17,6 +17,7 @@ import { MachineProfileSheet } from '@/components/machine-profile-sheet';
 import { MeterReadingDialog } from '@/components/meter-reading-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,7 +44,7 @@ import {
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
 import { formatMaintenanceDate, formatMaintenanceDay, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
-import { initialDocuments, type AssetDocument } from '@/lib/documents';
+import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 
 type WebMcpContext = {
   registerTool: (
@@ -64,8 +65,6 @@ type ActiveView = 'overview' | 'machines' | 'documents';
 const navItems = [
   { id: 'overview' as const, label: 'Centro operativo', icon: LayoutDashboard },
   { id: 'machines' as const, label: 'Máquinas', icon: Gauge },
-  { label: 'Mantenimiento', icon: Wrench },
-  { label: 'Historial', icon: History },
   { id: 'documents' as const, label: 'Documentación', icon: FolderOpen },
 ];
 
@@ -77,8 +76,7 @@ const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 // Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
 const AI_FEATURES_ENABLED = false;
-// Se conserva para pruebas internas, pero no se muestra en la interfaz normal.
-const DEMO_RESET_VISIBLE = false;
+const EXPERIMENT_RESET_CODE = 'MANTIS';
 
 type StoredMachine = Omit<Machine, 'lastServiceHours' | 'maintenanceInterval' | 'manufacturer' | 'model' | 'serialNumber'> & {
   lastServiceHours?: number;
@@ -136,6 +134,7 @@ export default function Home() {
   const [readingDialogOpen, setReadingDialogOpen] = useState(false);
   const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false);
   const [resetDemoOpen, setResetDemoOpen] = useState(false);
+  const [resetConfirmation, setResetConfirmation] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
@@ -288,7 +287,7 @@ export default function Home() {
       if (saved) {
         try {
           const parsed = JSON.parse(saved) as AssetDocument[];
-          if (Array.isArray(parsed)) setDocuments(parsed);
+          if (Array.isArray(parsed)) setDocuments(parsed.map(migrateStoredDocument));
         } catch {
           window.localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
         }
@@ -447,6 +446,7 @@ export default function Home() {
     setReadingDialogOpen(false);
     setMaintenanceDialogOpen(false);
     setResetDemoOpen(false);
+    setResetConfirmation('');
     setMobileNavOpen(false);
     setNotice('Escenario demostrativo restaurado');
     window.setTimeout(() => setNotice(null), 3200);
@@ -578,31 +578,24 @@ export default function Home() {
           {navItems.map(({ label, icon: Icon, id }) => (
             <button
               key={label}
+              aria-label={label}
+              title={label}
               className={id && activeView === id ? 'nav-item active' : 'nav-item'}
               aria-current={id && activeView === id ? 'page' : undefined}
               onClick={() => {
                 if (id) setActiveView(id);
-                if (label === 'Mantenimiento') {
-                  setActiveView('machines');
-                  setMaintenanceDialogOpen(true);
-                }
-                if (label === 'Historial') {
-                  setActiveView('machines');
-                  setAssetProfileOpen(true);
-                }
                 setMobileNavOpen(false);
               }}
             >
               <Icon aria-hidden="true" />
               <span>{label}</span>
-              {label === 'Mantenimiento' && <strong>{overdueCount + warningCount}</strong>}
             </button>
           ))}
           <p className="nav-caption nav-caption-secondary">SISTEMA</p>
           {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
             <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
           </button>}
-          {DEMO_RESET_VISIBLE && <button className="nav-item reset-demo-nav" type="button" aria-label="Reiniciar escenario demostrativo" title="Volver a los datos iniciales de la demostración" onClick={() => setResetDemoOpen(true)}><RotateCcw aria-hidden="true" /><span>Reiniciar demo</span></button>}
+          <button className="nav-item reset-demo-nav" type="button" aria-label="Preparar una nueva prueba experimental" title="Restaurar el escenario inicial antes de cada participante" onClick={() => { setResetConfirmation(''); setResetDemoOpen(true); setMobileNavOpen(false); }}><RotateCcw aria-hidden="true" /><span>Preparar prueba</span></button>
           <button hidden data-future-feature="settings" className="nav-item"><Settings aria-hidden="true" /><span>Configuración</span></button>
         </nav>
 
@@ -720,23 +713,34 @@ export default function Home() {
 
       {notice && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
 
-      <AlertDialog open={resetDemoOpen} onOpenChange={setResetDemoOpen}>
-        <AlertDialogContent className="demo-reset-dialog">
+      <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
+        <AlertDialogContent className="demo-reset-dialog experiment-reset-dialog">
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Reiniciar la demostración?</AlertDialogTitle>
-            <AlertDialogDescription>Se eliminarán únicamente los activos editados, lecturas, mantenimientos y casos RCM guardados localmente en este navegador. Mantis volverá al escenario inicial del compresor vencido por 47 horas.</AlertDialogDescription>
+            <AlertDialogTitle>Preparar una nueva prueba</AlertDialogTitle>
+            <AlertDialogDescription>Esta acción deja a todos los participantes frente al mismo escenario. El compresor volverá a 2.547 h, con el último servicio en 2.000 h y el mantenimiento vencido por 47 h. Se eliminarán únicamente los cambios, lecturas, mantenimientos, casos RCM y documentos guardados localmente en este navegador.</AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
+            <div><span>01</span><p><strong>Prioridad inicial</strong><small>COMP-01 vencido por 47 h</small></p></div>
+            <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
+            <div><span>03</span><p><strong>Fuentes demostrativas</strong><small>Máquinas y documentos vuelven a su versión de prueba</small></p></div>
+          </div>
+          <label className="experiment-reset-confirmation" htmlFor="experiment-reset-code">
+            <span>Escribe <strong>{EXPERIMENT_RESET_CODE}</strong> para confirmar</span>
+            <Input id="experiment-reset-code" autoComplete="off" value={resetConfirmation} onChange={(event) => setResetConfirmation(event.target.value.toUpperCase())} placeholder={EXPERIMENT_RESET_CODE} />
+          </label>
           <AlertDialogFooter>
-            <AlertDialogCancel>Conservar registros</AlertDialogCancel>
-            <AlertDialogAction onClick={resetDemoScenario}>Sí, reiniciar demo</AlertDialogAction>
+            <AlertDialogCancel>Conservar prueba actual</AlertDialogCancel>
+            <AlertDialogAction disabled={resetConfirmation.trim() !== EXPERIMENT_RESET_CODE} onClick={resetDemoScenario}>Restaurar escenario inicial</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      {caseWorkspaceOpen && <MaintenanceCaseWorkspace machines={machines} onClose={() => setCaseWorkspaceOpen(false)} onSave={saveMaintenanceCase} />}
+      {caseWorkspaceOpen && <MaintenanceCaseWorkspace machines={machines} initialMachineId={selected.id} onClose={() => setCaseWorkspaceOpen(false)} onSave={saveMaintenanceCase} />}
 
       <MachineProfileSheet
+        key={`${selected.id}-${assetProfileOpen}`}
         machine={selected}
+        cases={maintenanceCases.filter((item) => item.machineId === selected.id)}
         readings={selectedReadings}
         maintenanceRecords={selectedMaintenanceRecords}
         documents={selectedDocuments}
@@ -748,6 +752,9 @@ export default function Home() {
           setAssistantOpen(true);
         }}
         onEdit={() => openEditor('edit')}
+        onRegisterMaintenance={() => { setAssetProfileOpen(false); setMaintenanceDialogOpen(true); }}
+        onRegisterReading={() => { setAssetProfileOpen(false); setReadingDialogOpen(true); }}
+        onCreateCase={() => { setAssetProfileOpen(false); setCaseWorkspaceOpen(true); }}
         onOpenDocuments={() => {
           setAssetProfileOpen(false);
           setActiveView('documents');

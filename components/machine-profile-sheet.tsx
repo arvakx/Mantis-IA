@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import {
   Activity,
   AlertTriangle,
@@ -33,12 +35,17 @@ import { formatHours, getNextServiceAt, getServiceProgress, type Machine, status
 import { formatMaintenanceDate, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { type AssetDocument } from '@/lib/documents';
+import type { MaintenanceCase } from '@/lib/maintenance-cases';
 
 type MachineProfileSheetProps = {
   machine: Machine;
   readings: MeterReading[];
   maintenanceRecords: MaintenanceRecord[];
   documents: AssetDocument[];
+  cases: MaintenanceCase[];
+  onRegisterMaintenance: () => void;
+  onRegisterReading: () => void;
+  onCreateCase: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   assistantEnabled: boolean;
@@ -52,6 +59,10 @@ export function MachineProfileSheet({
   readings,
   maintenanceRecords,
   documents,
+  cases,
+  onRegisterMaintenance,
+  onRegisterReading,
+  onCreateCase,
   open,
   onOpenChange,
   assistantEnabled,
@@ -59,6 +70,12 @@ export function MachineProfileSheet({
   onEdit,
   onOpenDocuments,
 }: MachineProfileSheetProps) {
+  const [section, setSection] = useState('Resumen');
+  const activity = [
+    ...readings.map((item) => ({ id: `reading-${item.id}`, at: item.recordedAt, type: 'Lectura', title: `${formatHours(item.currentHours)} h registradas`, detail: `${item.responsible} · Fuente: ${item.source}` })),
+    ...maintenanceRecords.map((item) => ({ id: `service-${item.id}`, at: item.performedAt, type: 'Mantenimiento', title: item.completedTask, detail: `${item.technician} · ${formatHours(item.serviceHours)} h · ${item.resetsPreventivePlan ? 'Ciclo reiniciado' : 'Ciclo sin cambios'}` })),
+    ...cases.map((item) => ({ id: `case-${item.id}`, at: item.createdAt, type: 'Caso RCM', title: item.title, detail: `${item.reviewStatus} · ${item.completeness}% completo` })),
+  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const nextServiceAt = getNextServiceAt(machine);
   const serviceDelta = nextServiceAt - machine.hours;
   const progress = getServiceProgress(machine);
@@ -83,7 +100,7 @@ export function MachineProfileSheet({
     { label: 'Expediente documental', detail: documents.length > 0 ? `${documents.length} documento${documents.length === 1 ? '' : 's'} vinculado${documents.length === 1 ? '' : 's'} al activo` : 'Pendiente de cargar y referenciar', state: documents.length > 0 ? 'draft' : 'pending' },
     { label: 'Historial de mantenimiento', detail: latestMaintenance ? `${maintenanceRecords.length} intervención${maintenanceRecords.length === 1 ? '' : 'es'} · Última: ${formatMaintenanceDate(latestMaintenance.performedAt)}` : 'Aún no hay intervenciones ejecutadas', state: latestMaintenance ? latestMaintenance.dataStatus === 'Validado' ? 'ready' : latestMaintenance.dataStatus === 'Demostrativo' ? 'demo' : 'draft' : 'pending' },
     { label: 'Historial de lecturas', detail: latestReading ? `${readings.length} registro${readings.length === 1 ? '' : 's'} · Último: ${formatReadingDate(latestReading.recordedAt)}` : 'Aún no hay lecturas trazables', state: readingEvidenceState },
-    { label: 'Análisis RCM', detail: 'Pendiente de funciones y modos de falla validados', state: 'pending' },
+    { label: 'Análisis RCM', detail: cases.length ? `${cases.length} caso(s); ${cases.filter((item) => item.reviewStatus === 'Validado por técnico').length} validado(s) por técnico` : 'Sin casos registrados para este activo', state: cases.length ? 'draft' : 'pending' },
   ] as const;
 
   return (
@@ -108,6 +125,10 @@ export function MachineProfileSheet({
         </SheetHeader>
 
         <div className="asset-sheet-scroll">
+          <nav className="asset-section-nav" aria-label={`Secciones de ${machine.name}`}>
+            {['Resumen', 'Mantenimientos', 'Historial', 'Casos RCM', 'Documentos'].map((name) => <button type="button" key={name} aria-pressed={section === name} onClick={() => setSection(name)}>{name}</button>)}
+          </nav>
+          {section === 'Resumen' && <>
           <section className="asset-hero-card">
             <div className="asset-condition">
               <div className="asset-condition-ring" style={{ '--score': `${machine.health}%` } as React.CSSProperties}>
@@ -180,14 +201,17 @@ export function MachineProfileSheet({
             </div>
           </section>
 
-          <section className="asset-section">
+          </>}
+
+          {section === 'Mantenimientos' && <section className="asset-section">
             <div className="asset-section-title">
-              <div><span>04</span><h3>Historial de mantenimiento</h3></div>
+              <div><Wrench /><h3>Mantenimientos de {machine.name}</h3></div>
               <p>Intervenciones ejecutadas y su efecto documentado sobre el plan preventivo.</p>
             </div>
+            <Button onClick={onRegisterMaintenance}><Wrench /> Registrar mantenimiento</Button>
             {maintenanceRecords.length > 0 ? (
               <div className="maintenance-history-list">
-                {maintenanceRecords.slice(0, 5).map((record) => {
+                {maintenanceRecords.map((record) => {
                   const recordState = record.dataStatus === 'Validado' ? 'ready' : record.dataStatus === 'Demostrativo' ? 'demo' : 'pending';
                   return (
                     <article className="maintenance-history-row" key={record.id}>
@@ -206,8 +230,14 @@ export function MachineProfileSheet({
             ) : (
               <div className="reading-history-empty"><Wrench /><div><strong>Sin mantenimientos registrados</strong><span>La primera intervención aparecerá aquí con su técnico, evidencia y efecto sobre el plan.</span></div></div>
             )}
-          </section>
+          </section>}
 
+          {section === 'Historial' && <>
+          <section className="asset-section">
+            <div className="asset-section-title"><div><Clock3 /><h3>Historial de {machine.name}</h3></div><p>Lecturas, mantenimientos y casos RCM, del más reciente al más antiguo.</p></div>
+            <Button onClick={onRegisterReading}><Gauge /> Registrar lectura</Button>
+            <div className="asset-activity-list">{activity.length ? activity.map((item) => <article key={item.id}><Badge variant="outline">{item.type}</Badge><div><strong>{item.title}</strong><p>{formatReadingDate(item.at)} · {item.detail}</p></div></article>) : <p>Sin actividad registrada para este activo.</p>}</div>
+          </section>
           <section className="asset-section">
             <div className="asset-section-title">
               <div><span>05</span><h3>Historial del horómetro</h3></div>
@@ -215,7 +245,7 @@ export function MachineProfileSheet({
             </div>
             {readings.length > 0 ? (
               <div className="reading-history-list">
-                {readings.slice(0, 5).map((reading) => {
+                {readings.map((reading) => {
                   const readingState = reading.dataStatus === 'Validado' ? 'ready' : reading.dataStatus === 'Demostrativo' ? 'demo' : 'pending';
                   return (
                     <article className="reading-history-row" key={reading.id}>
@@ -234,8 +264,9 @@ export function MachineProfileSheet({
               <div className="reading-history-empty"><Clock3 /><div><strong>Sin lecturas registradas</strong><span>La primera actualización del horómetro aparecerá aquí con toda su evidencia.</span></div></div>
             )}
           </section>
+          </>}
 
-          <section className="asset-section">
+          {section === 'Resumen' && <section className="asset-section">
             <div className="asset-section-title">
               <div><span>06</span><h3>Calidad de la evidencia</h3></div>
               <p>Mantis muestra qué información es confiable y qué falta validar.</p>
@@ -253,15 +284,24 @@ export function MachineProfileSheet({
                 </div>
               ))}
             </div>
-          </section>
+          </section>}
 
-          <section className="asset-section asset-documents-section">
+          {section === 'Casos RCM' && <section className="asset-section">
+            <div className="asset-section-title"><div><ShieldCheck /><h3>Casos RCM de {machine.name}</h3></div><p>Cada caso conserva la función y el desempeño documentados al crearlo.</p></div>
+            <Button onClick={onCreateCase}>Nuevo caso RCM</Button>
+            <div className="asset-case-list">{cases.length ? cases.map((item) => <details key={item.id}><summary>{item.title} · {item.reviewStatus} · {item.completeness}%</summary><dl>{[
+              ['Fecha', formatReadingDate(item.createdAt)], ['Observación', item.observation], ['Función', item.functionSnapshot], ['Desempeño', item.performanceStandardSnapshot], ['Falla funcional', item.functionalFailure], ['Modo', item.failureMode], ['Causa', item.failureCause], ['Efecto', item.failureEffect], ['Consecuencias', item.consequences.join(', ')], ['Justificación', item.consequenceReason], ['Tarea', item.proposedTask], ['Estrategia', item.taskStrategy], ['Intervalo o disparador', item.intervalTrigger], ['Fuente', item.source], ['Revisor', item.reviewedBy],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Sin registrar'}</dd></div>)}</dl></details>) : <p>Sin casos RCM registrados para este activo.</p>}</div>
+          </section>}
+
+          {section === 'Documentos' && <section className="asset-section asset-documents-section">
             <div className="asset-section-title">
               <div><span>07</span><h3>Documentación vinculada</h3></div>
               <p>Manuales, órdenes y evidencias que respaldan la información del activo.</p>
             </div>
             <div className="asset-document-summary"><FolderOpen /><div><strong>{documents.length} documento{documents.length === 1 ? '' : 's'} en el expediente</strong><span>{documents.length > 0 ? documents.slice(0, 2).map((document) => document.title).join(' · ') : 'Todavía no existe evidencia documental asociada.'}</span></div><Button variant="outline" onClick={onOpenDocuments}>Abrir expediente</Button></div>
-          </section>
+            <div className="asset-activity-list">{documents.map((document) => <article key={document.id}><FolderOpen /><div><strong>{document.title}</strong><p>{document.category} · {document.status} · v{document.version}</p></div></article>)}</div>
+          </section>}
 
           <div className="asset-safety-note">
             <AlertTriangle />
