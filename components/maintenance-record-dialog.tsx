@@ -40,7 +40,7 @@ import {
   type DataStatus,
   type Machine,
 } from '@/lib/machines';
-import type { MaintenanceRecord, MaintenanceType } from '@/lib/maintenance-records';
+import type { CorrectionReason, MaintenanceRecord, MaintenanceType } from '@/lib/maintenance-records';
 
 type MaintenanceRecordDialogProps = {
   machine: Machine;
@@ -48,7 +48,7 @@ type MaintenanceRecordDialogProps = {
   correctionMinimumHours?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (record: MaintenanceRecord) => void;
+  onSave: (record: MaintenanceRecord, correction?: CorrectionReason) => void;
 };
 
 type MaintenanceForm = {
@@ -96,6 +96,7 @@ export function MaintenanceRecordDialog({
 }: MaintenanceRecordDialogProps) {
   const [form, setForm] = useState<MaintenanceForm>(() => getInitialForm(machine));
   const [error, setError] = useState<string | null>(null);
+  const [correction, setCorrection] = useState({ responsible: '', reason: '' });
   const serviceHours = Number(form.serviceHours);
   const isCorrectingLatestRecord = Boolean(
     correctableRecord
@@ -158,6 +159,10 @@ export function MaintenanceRecordDialog({
       return;
     }
 
+    if (isCorrectingLatestRecord && (!correction.responsible.trim() || !correction.reason.trim() || !form.resetsPreventivePlan)) {
+      setError('Para corregir indica el responsable y el motivo, y conserva el reinicio del ciclo preventivo.');
+      return;
+    }
     const id = isCorrectingLatestRecord
       ? correctableRecord!.id
       : typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -178,7 +183,7 @@ export function MaintenanceRecordDialog({
       source: form.source.trim(),
       resetsPreventivePlan: form.resetsPreventivePlan,
       dataStatus: form.dataStatus,
-    });
+    }, isCorrectingLatestRecord ? correction : undefined);
   }
 
   return (
@@ -228,12 +233,13 @@ export function MaintenanceRecordDialog({
             </label>
           </div>
 
+          {isCorrectingLatestRecord && <fieldset className="maintenance-correction-fields"><legend>Corrección con trazabilidad</legend><p>Se conservará una copia completa del registro anterior. Confirma los datos de la intervención original, incluida su fecha.</p><label className="form-field" htmlFor="correction-person">Persona que corrige<Input id="correction-person" required value={correction.responsible} onChange={event => setCorrection({ ...correction, responsible: event.target.value })} /></label><label className="form-field" htmlFor="correction-reason">Motivo de la corrección<Textarea id="correction-reason" required value={correction.reason} onChange={event => setCorrection({ ...correction, reason: event.target.value })} /></label></fieldset>}
           <div className={`maintenance-result-preview ${!serviceHoursAreValid ? 'invalid' : isCorrectingLatestRecord ? 'correction' : form.resetsPreventivePlan ? 'reset' : 'unchanged'}`}>
             {!serviceHoursAreValid ? <AlertTriangle /> : isCorrectingLatestRecord ? <ClipboardCheck /> : <RotateCcw />}
             <div>
               <span>{isCorrectingLatestRecord ? 'CORRECCIÓN DEL ÚLTIMO REGISTRO' : 'RESULTADO AL GUARDAR'}</span>
               <strong>{!serviceHoursAreValid ? 'Revisa las horas del servicio' : form.resetsPreventivePlan ? `Próximo servicio a las ${formatHours(projectedNextService)} h` : 'El ciclo preventivo no cambiará'}</strong>
-              <small>{serviceHoursValidationMessage ?? (isCorrectingLatestRecord ? `Reemplazará el servicio guardado a las ${formatHours(machine.lastServiceHours)} h; no creará un duplicado.` : form.resetsPreventivePlan ? `El estado calculado quedará como “${projectedStatus}”.` : `La máquina conservará su estado “${machine.status}” y su base de ${formatHours(machine.lastServiceHours)} h.`)}</small>
+              <small>{serviceHoursValidationMessage ?? (isCorrectingLatestRecord ? `Conservará la versión anterior del servicio guardado a las ${formatHours(machine.lastServiceHours)} h; no creará un duplicado.` : form.resetsPreventivePlan ? `El estado calculado quedará como “${projectedStatus}”.` : `La máquina conservará su estado “${machine.status}” y su base de ${formatHours(machine.lastServiceHours)} h.`)}</small>
             </div>
           </div>
 

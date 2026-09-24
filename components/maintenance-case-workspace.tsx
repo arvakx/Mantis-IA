@@ -37,6 +37,7 @@ import type {
 type MaintenanceCaseWorkspaceProps = {
   machines: Machine[];
   initialMachineId?: string;
+  initialCase?: MaintenanceCase;
   onClose: () => void;
   onSave: (maintenanceCase: MaintenanceCase) => void;
 };
@@ -84,7 +85,7 @@ const taskStrategyHelp: Record<TaskStrategy, string> = {
   'Rediseño': 'Modificar el equipo o el proceso cuando ninguna tarea de mantenimiento reduce suficientemente la consecuencia.',
 };
 
-export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, onSave }: MaintenanceCaseWorkspaceProps) {
+export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCase, onClose, onSave }: MaintenanceCaseWorkspaceProps) {
   const [form, setForm] = useState<CaseForm>({
     machineId: machines.find((item) => item.id === initialMachineId)?.id ?? machines[0]?.id ?? '',
     title: '',
@@ -101,6 +102,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
     source: '',
     reviewedBy: '',
     expertApproved: false,
+    ...initialCase,
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -137,6 +139,10 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (initialCase?.reviewStatus === 'Validado por técnico') {
+      setError('Este caso ya fue validado. Crea un nuevo caso para otro análisis.');
+      return;
+    }
     if (!machine || !form.title.trim() || !form.observation.trim()) {
       setError('Selecciona una máquina y describe el caso observado antes de guardarlo.');
       return;
@@ -151,7 +157,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
     }
 
     onSave({
-      id: `RCM-${Date.now().toString().slice(-6)}`,
+      id: initialCase?.id ?? `RCM-${crypto.randomUUID()}`,
       machineId: machine.id,
       title: form.title.trim(),
       observation: form.observation.trim(),
@@ -171,7 +177,8 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
       expertApproved: form.expertApproved,
       reviewStatus,
       completeness,
-      createdAt: new Date().toISOString(),
+      createdAt: initialCase?.createdAt ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     });
   }
 
@@ -180,7 +187,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
       <header className="case-topbar">
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Volver al tablero"><ArrowLeft /></Button>
         <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis IA</strong><small>Espacio de decisión RCM</small></div></div>
-        <div className="case-top-title"><span>PASO 03</span><strong>Nuevo caso de mantenimiento</strong></div>
+        <div className="case-top-title"><span>ANÁLISIS RCM</span><strong>{initialCase ? 'Continuar caso de mantenimiento' : 'Nuevo caso de mantenimiento'}</strong></div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar caso"><X /></Button>
       </header>
 
@@ -196,7 +203,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, onClose, 
           <section className="case-section case-context-section">
             <div className="case-section-heading"><span>01</span><div><h3>Contexto del caso</h3><p>Parte siempre de la función que se necesita preservar.</p></div></div>
             <div className="case-grid">
-              <label className="form-field" htmlFor="case-machine"><span><Gauge /> Máquina</span><NativeSelect id="case-machine" className="form-native-select" value={form.machineId} onChange={(event) => update('machineId', event.target.value)}>{machines.map((item) => <NativeSelectOption value={item.id} key={item.id}>{item.id} · {item.name}</NativeSelectOption>)}</NativeSelect></label>
+              <label className="form-field" htmlFor="case-machine"><span><Gauge /> Máquina</span><NativeSelect id="case-machine" disabled={Boolean(initialCase)} className="form-native-select" value={form.machineId} onChange={(event) => update('machineId', event.target.value)}>{machines.map((item) => <NativeSelectOption value={item.id} key={item.id}>{item.id} · {item.name}</NativeSelectOption>)}</NativeSelect></label>
               <label className="form-field" htmlFor="case-title"><span><ClipboardCheck /> Nombre del caso</span><Input id="case-title" value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="Ej. Pérdida de presión durante la práctica" /></label>
               <label className="form-field case-full" htmlFor="case-observation"><span><BookOpenCheck /> Observación inicial</span><Textarea id="case-observation" value={form.observation} onChange={(event) => update('observation', event.target.value)} placeholder="¿Qué vio, escuchó o midió el operador? Escribe hechos, no conclusiones." /></label>
             </div>

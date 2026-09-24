@@ -46,6 +46,7 @@ type MachineProfileSheetProps = {
   onRegisterMaintenance: () => void;
   onRegisterReading: () => void;
   onCreateCase: () => void;
+  onContinueCase: (maintenanceCase: MaintenanceCase) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   assistantEnabled: boolean;
@@ -63,6 +64,7 @@ export function MachineProfileSheet({
   onRegisterMaintenance,
   onRegisterReading,
   onCreateCase,
+  onContinueCase,
   open,
   onOpenChange,
   assistantEnabled,
@@ -221,6 +223,7 @@ export function MachineProfileSheet({
                         <p>{formatMaintenanceDate(record.performedAt)} · {record.technician} · {formatHours(record.serviceHours)} h</p>
                         <small>{record.workSummary}</small>
                         <span>Fuente: {record.source}{record.partsUsed ? ` · Repuestos: ${record.partsUsed}` : ''}</span>
+                        {!!record.correctionHistory?.length && <details className="maintenance-audit"><summary>Ver correcciones ({record.correctionHistory.length})</summary>{record.correctionHistory.map((entry, index) => <div key={`${entry.at}-${index}`}><strong>{formatMaintenanceDate(entry.at)} · {entry.responsible}</strong><p>Motivo: {entry.reason}</p><details><summary>Registro anterior y corregido</summary>{(['before', 'after'] as const).map(version => <div key={version}><strong>{version === 'before' ? 'Antes' : 'Después'}</strong><p>{formatMaintenanceDate(entry[version].performedAt)} · {formatHours(entry[version].serviceHours)} h · {entry[version].technician}</p><p>{entry[version].maintenanceType} · {entry[version].completedTask}</p><p>{entry[version].workSummary}</p><p>Repuestos: {entry[version].partsUsed || 'Sin registrar'} · Observaciones: {entry[version].observations || 'Sin registrar'}</p><p>Fuente: {entry[version].source} · {entry[version].dataStatus} · Reinicia plan: {entry[version].resetsPreventivePlan ? 'Sí' : 'No'}</p></div>)}</details></div>)}</details>}
                       </div>
                       <div className="maintenance-history-states"><Badge className={`asset-demo-badge data-${recordState}`}>{record.dataStatus.toUpperCase()}</Badge><span className={record.resetsPreventivePlan ? 'cycle-reset' : 'cycle-unchanged'}><RotateCcw /> {record.resetsPreventivePlan ? 'CICLO REINICIADO' : 'CICLO SIN CAMBIOS'}</span></div>
                     </article>
@@ -287,11 +290,11 @@ export function MachineProfileSheet({
           </section>}
 
           {section === 'Casos RCM' && <section className="asset-section">
-            <div className="asset-section-title"><div><ShieldCheck /><h3>Casos RCM de {machine.name}</h3></div><p>Cada caso conserva la función y el desempeño documentados al crearlo.</p></div>
+            <div className="asset-section-title"><div><ShieldCheck /><h3>Casos RCM de {machine.name}</h3></div><p>Los borradores pueden continuarse; al guardarlos se actualiza su contexto desde la ficha del activo.</p></div>
             <Button onClick={onCreateCase}>Nuevo caso RCM</Button>
             <div className="asset-case-list">{cases.length ? cases.map((item) => <details key={item.id}><summary>{item.title} · {item.reviewStatus} · {item.completeness}%</summary><dl>{[
-              ['Fecha', formatReadingDate(item.createdAt)], ['Observación', item.observation], ['Función', item.functionSnapshot], ['Desempeño', item.performanceStandardSnapshot], ['Falla funcional', item.functionalFailure], ['Modo', item.failureMode], ['Causa', item.failureCause], ['Efecto', item.failureEffect], ['Consecuencias', item.consequences.join(', ')], ['Justificación', item.consequenceReason], ['Tarea', item.proposedTask], ['Estrategia', item.taskStrategy], ['Intervalo o disparador', item.intervalTrigger], ['Fuente', item.source], ['Revisor', item.reviewedBy],
-            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Sin registrar'}</dd></div>)}</dl></details>) : <p>Sin casos RCM registrados para este activo.</p>}</div>
+              ['Fecha', formatReadingDate(item.createdAt)], ['Última edición', item.updatedAt ? formatReadingDate(item.updatedAt) : 'Sin ediciones'], ['Observación', item.observation], ['Función', item.functionSnapshot], ['Desempeño', item.performanceStandardSnapshot], ['Falla funcional', item.functionalFailure], ['Modo', item.failureMode], ['Causa', item.failureCause], ['Efecto', item.failureEffect], ['Consecuencias', item.consequences.join(', ')], ['Justificación', item.consequenceReason], ['Tarea', item.proposedTask], ['Estrategia', item.taskStrategy], ['Intervalo o disparador', item.intervalTrigger], ['Fuente', item.source], ['Revisor', item.reviewedBy],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Sin registrar'}</dd></div>)}</dl>{item.reviewStatus !== 'Validado por técnico' && <Button variant="outline" onClick={() => onContinueCase(item)}>Continuar caso</Button>}</details>) : <p>Sin casos RCM registrados para este activo.</p>}</div>
           </section>}
 
           {section === 'Documentos' && <section className="asset-section asset-documents-section">

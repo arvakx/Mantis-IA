@@ -11,6 +11,8 @@ import {
 
 import { MachineEditorSheet } from '@/components/machine-editor-sheet';
 import { DocumentLibrary } from '@/components/document-library';
+import { BackupDialog, downloadText } from '@/components/backup-dialog';
+import { STORAGE_KEY, RECOVERY_KEY, parseBackup, validateData, saveSnapshot, restoreSnapshot, type MantisData } from '@/lib/backup';
 import { MaintenanceCaseWorkspace } from '@/components/maintenance-case-workspace';
 import { MaintenanceRecordDialog } from '@/components/maintenance-record-dialog';
 import { MachineProfileSheet } from '@/components/machine-profile-sheet';
@@ -42,7 +44,7 @@ import {
   type MachineStatus,
 } from '@/lib/machines';
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
-import { formatMaintenanceDate, formatMaintenanceDay, type MaintenanceRecord } from '@/lib/maintenance-records';
+import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 
@@ -123,14 +125,11 @@ export default function Home() {
   const [editorMode, setEditorMode] = useState<'create' | 'edit'>('create');
   const [storageReady, setStorageReady] = useState(false);
   const [maintenanceCases, setMaintenanceCases] = useState<MaintenanceCase[]>([]);
-  const [casesReady, setCasesReady] = useState(false);
   const [meterReadings, setMeterReadings] = useState<MeterReading[]>([]);
-  const [readingsReady, setReadingsReady] = useState(false);
   const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
-  const [maintenanceReady, setMaintenanceReady] = useState(false);
   const [documents, setDocuments] = useState<AssetDocument[]>(initialDocuments);
-  const [documentsReady, setDocumentsReady] = useState(false);
   const [caseWorkspaceOpen, setCaseWorkspaceOpen] = useState(false);
+  const [editingCase, setEditingCase] = useState<MaintenanceCase | undefined>();
   const [readingDialogOpen, setReadingDialogOpen] = useState(false);
   const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false);
   const [resetDemoOpen, setResetDemoOpen] = useState(false);
@@ -191,116 +190,80 @@ export default function Home() {
   [maintenanceCases, maintenanceRecords, meterReadings, selected.id],
   );
 
-  useEffect(() => {
-    const storageTimer = window.setTimeout(() => {
-      const saved = window.localStorage.getItem(MACHINES_STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as StoredMachine[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setMachines(parsed.map(migrateStoredMachine));
-          }
-        } catch {
-          window.localStorage.removeItem(MACHINES_STORAGE_KEY);
-        }
-      }
-      setStorageReady(true);
-    }, 0);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [storageError, setStorageError] = useState('');
+  const [storageBlocked, setStorageBlocked] = useState(false);
+  const data: MantisData = useMemo(() => ({ machines, cases: maintenanceCases, readings: meterReadings, maintenance: maintenanceRecords, documents }), [machines, maintenanceCases, meterReadings, maintenanceRecords, documents]);
 
-    return () => window.clearTimeout(storageTimer);
+  function applyData(next: MantisData) {
+    setMachines(next.machines); setMaintenanceCases(next.cases); setMeterReadings(next.readings);
+    setMaintenanceRecords(next.maintenance); setDocuments(next.documents);
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        let next: MantisData;
+        if (saved !== null) {
+          next = parseBackup(saved);
+        } else {
+          const readLegacy = (key: string, fallback: unknown): unknown => {
+            const raw = window.localStorage.getItem(key);
+            return raw === null ? fallback : JSON.parse(raw);
+          };
+          const oldMachines = readLegacy(MACHINES_STORAGE_KEY, initialMachines);
+          const oldCases = readLegacy(CASES_STORAGE_KEY, []);
+          const oldDocuments = readLegacy(DOCUMENTS_STORAGE_KEY, initialDocuments);
+          if (!Array.isArray(oldMachines) || !Array.isArray(oldCases) || !Array.isArray(oldDocuments)) throw new Error('Datos antiguos inválidos.');
+          next = validateData({
+            machines: oldMachines.map(migrateStoredMachine),
+            cases: oldCases.map(migrateMaintenanceCase),
+            readings: readLegacy(READINGS_STORAGE_KEY, []),
+            maintenance: readLegacy(MAINTENANCE_STORAGE_KEY, []),
+            documents: oldDocuments.map(migrateStoredDocument),
+          });
+        }
+        applyData(next);
+      } catch {
+        setStorageBlocked(true);
+        setStorageError('No se pudieron cargar tus registros. No se han borrado ni sobrescrito. La vista es demostrativa; abre Respaldo para descargar la copia original.');
+      } finally { setStorageReady(true); }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (!storageReady) return;
-    window.localStorage.setItem(MACHINES_STORAGE_KEY, JSON.stringify(machines));
-  }, [machines, storageReady]);
+    if (!storageReady || storageBlocked) return;
+    let message = '';
+    let active = true;
+    try { saveSnapshot(window.localStorage, data); }
+    catch { message = 'No se pudo guardar en el navegador. Los cambios están solo en memoria: descarga un respaldo antes de cerrar o recargar.'; }
+    queueMicrotask(() => { if (active) setStorageError(message); });
+    return () => { active = false; };
+  }, [data, storageReady, storageBlocked]);
 
   useEffect(() => {
-    const casesTimer = window.setTimeout(() => {
-      const saved = window.localStorage.getItem(CASES_STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as Parameters<typeof migrateMaintenanceCase>[0][];
-          if (Array.isArray(parsed)) setMaintenanceCases(parsed.map(migrateMaintenanceCase));
-        } catch {
-          window.localStorage.removeItem(CASES_STORAGE_KEY);
-        }
-      }
-      setCasesReady(true);
-    }, 0);
+    if (!storageError || storageBlocked) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [storageError, storageBlocked]);
 
-    return () => window.clearTimeout(casesTimer);
-  }, []);
+  function restoreData(next: MantisData) {
+    if (!storageReady) throw new Error('Espera a que termine la carga.');
+    restoreSnapshot(window.localStorage, data, next, storageBlocked);
+    setStorageBlocked(false);
+    applyData(next); setSelectedId(next.machines[0].id); setFilter('Todas'); setSearchQuery('');
+    setEditorOpen(false); setAssetProfileOpen(false); setCaseWorkspaceOpen(false); setReadingDialogOpen(false);
+    setMaintenanceDialogOpen(false); setActiveView('machines'); setStorageError(''); setNotice(null);
+  }
 
-  useEffect(() => {
-    if (!casesReady) return;
-    window.localStorage.setItem(CASES_STORAGE_KEY, JSON.stringify(maintenanceCases));
-  }, [casesReady, maintenanceCases]);
-
-  useEffect(() => {
-    const readingsTimer = window.setTimeout(() => {
-      const saved = window.localStorage.getItem(READINGS_STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as MeterReading[];
-          if (Array.isArray(parsed)) setMeterReadings(parsed);
-        } catch {
-          window.localStorage.removeItem(READINGS_STORAGE_KEY);
-        }
-      }
-      setReadingsReady(true);
-    }, 0);
-
-    return () => window.clearTimeout(readingsTimer);
-  }, []);
-
-  useEffect(() => {
-    if (!readingsReady) return;
-    window.localStorage.setItem(READINGS_STORAGE_KEY, JSON.stringify(meterReadings));
-  }, [meterReadings, readingsReady]);
-
-  useEffect(() => {
-    const maintenanceTimer = window.setTimeout(() => {
-      const saved = window.localStorage.getItem(MAINTENANCE_STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as MaintenanceRecord[];
-          if (Array.isArray(parsed)) setMaintenanceRecords(parsed);
-        } catch {
-          window.localStorage.removeItem(MAINTENANCE_STORAGE_KEY);
-        }
-      }
-      setMaintenanceReady(true);
-    }, 0);
-
-    return () => window.clearTimeout(maintenanceTimer);
-  }, []);
-
-  useEffect(() => {
-    if (!maintenanceReady) return;
-    window.localStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(maintenanceRecords));
-  }, [maintenanceReady, maintenanceRecords]);
-
-  useEffect(() => {
-    const documentsTimer = window.setTimeout(() => {
-      const saved = window.localStorage.getItem(DOCUMENTS_STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as AssetDocument[];
-          if (Array.isArray(parsed)) setDocuments(parsed.map(migrateStoredDocument));
-        } catch {
-          window.localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
-        }
-      }
-      setDocumentsReady(true);
-    }, 0);
-    return () => window.clearTimeout(documentsTimer);
-  }, []);
-
-  useEffect(() => {
-    if (!documentsReady) return;
-    window.localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(documents));
-  }, [documents, documentsReady]);
+  function exportOriginal() {
+    const keys = [STORAGE_KEY, RECOVERY_KEY, MACHINES_STORAGE_KEY, CASES_STORAGE_KEY, READINGS_STORAGE_KEY, MAINTENANCE_STORAGE_KEY, DOCUMENTS_STORAGE_KEY];
+    const raw = Object.fromEntries(keys.map(key => [key, window.localStorage.getItem(key)]));
+    downloadText(JSON.stringify({ purpose: 'Recuperación técnica: copia sin modificar', raw }, null, 2), `mantis-recuperacion-original-${Date.now()}.json`);
+  }
 
   useEffect(() => {
     function focusInventorySearch(event: KeyboardEvent) {
@@ -388,6 +351,7 @@ export default function Home() {
   }, [machines]);
 
   function saveMeterReading(reading: MeterReading) {
+    if (!storageReady || storageBlocked) return;
     setMachines((current) => current.map((machine) => machine.id === reading.machineId
       ? {
           ...machine,
@@ -403,8 +367,14 @@ export default function Home() {
     window.setTimeout(() => setNotice(null), 2600);
   }
 
-  function saveMaintenanceRecord(record: MaintenanceRecord) {
-    const isCorrection = maintenanceRecords.some((item) => item.id === record.id);
+  function saveMaintenanceRecord(record: MaintenanceRecord, correction?: CorrectionReason) {
+    if (!storageReady || storageBlocked) return;
+    const previous = maintenanceRecords.find((item) => item.id === record.id);
+    const isCorrection = Boolean(previous);
+    if (previous) {
+      if (!correction) return;
+      record = correctMaintenanceRecord(previous, record, correction);
+    }
     setMachines((current) => current.map((machine) => {
       if (machine.id !== record.machineId || !record.resetsPreventivePlan) return machine;
       return {
@@ -427,11 +397,9 @@ export default function Home() {
   }
 
   function resetDemoScenario() {
-    window.localStorage.removeItem(MACHINES_STORAGE_KEY);
-    window.localStorage.removeItem(CASES_STORAGE_KEY);
-    window.localStorage.removeItem(READINGS_STORAGE_KEY);
-    window.localStorage.removeItem(MAINTENANCE_STORAGE_KEY);
-    window.localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
+    if (!storageReady || storageBlocked) return;
+    try { restoreSnapshot(window.localStorage, data, { machines: initialMachines, cases: [], readings: [], maintenance: [], documents: initialDocuments }); }
+    catch { setStorageError('No se pudo guardar la copia de seguridad previa. El escenario no se reinició.'); return; }
     setMachines(initialMachines);
     setMaintenanceCases([]);
     setMeterReadings([]);
@@ -459,9 +427,10 @@ export default function Home() {
   }
 
   function saveMachine(machine: Machine) {
+    if (!storageReady || storageBlocked) return;
     setMachines((current) => editorMode === 'create'
       ? [...current, machine]
-      : current.map((item) => item.id === selected.id ? machine : item));
+      : current.map((item) => item.id === selected.id ? { ...machine, hours: item.hours, lastServiceHours: item.lastServiceHours, lastService: item.lastService, status: calculateMachineStatus(item.hours, item.lastServiceHours, machine.maintenanceInterval) } : item));
     setSelectedId(machine.id);
     setActiveView('machines');
     setEditorOpen(false);
@@ -470,19 +439,27 @@ export default function Home() {
   }
 
   function saveMaintenanceCase(maintenanceCase: MaintenanceCase) {
-    setMaintenanceCases((current) => [maintenanceCase, ...current]);
+    if (!storageReady || storageBlocked) return;
+    const previous = maintenanceCases.find(item => item.id === maintenanceCase.id);
+    if (previous?.reviewStatus === 'Validado por técnico') return;
+    setMaintenanceCases((current) => previous
+      ? current.map(item => item.id === maintenanceCase.id ? maintenanceCase : item)
+      : [maintenanceCase, ...current]);
+    setEditingCase(undefined);
     setCaseWorkspaceOpen(false);
     setNotice(`${maintenanceCase.id} guardado como ${maintenanceCase.reviewStatus.toLowerCase()}`);
     window.setTimeout(() => setNotice(null), 3200);
   }
 
   function saveDocument(document: AssetDocument) {
+    if (!storageReady || storageBlocked) return;
     setDocuments((current) => [document, ...current]);
     setNotice(`${document.id} vinculado a ${document.machineId}`);
     window.setTimeout(() => setNotice(null), 2800);
   }
 
   function updateDocument(document: AssetDocument) {
+    if (!storageReady || storageBlocked) return;
     setDocuments((current) => current.map((item) => item.id === document.id ? document : item));
     setNotice(document.status === 'Vigente'
       ? `${document.id} validado por ${document.validatedBy}`
@@ -592,6 +569,7 @@ export default function Home() {
             </button>
           ))}
           <p className="nav-caption nav-caption-secondary">SISTEMA</p>
+          <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
           {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
             <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
           </button>}
@@ -711,7 +689,9 @@ export default function Home() {
         </div>
       </section>
 
-      {notice && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
+      {storageError && <div className="storage-error" role="alert"><strong>{storageError}</strong><Button onClick={() => setBackupOpen(true)}>Abrir respaldo</Button></div>}
+      {notice && !storageError && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
+      <BackupDialog key={String(backupOpen)} open={backupOpen} onOpenChange={setBackupOpen} data={data} ready={storageReady} blocked={storageBlocked} onRestore={restoreData} onExportOriginal={exportOriginal} onUndo={() => { const raw = window.localStorage.getItem(RECOVERY_KEY); if (!raw) throw new Error('No hay copia previa a una restauración.'); return parseBackup(raw); }} />
 
       <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
         <AlertDialogContent className="demo-reset-dialog experiment-reset-dialog">
@@ -735,7 +715,7 @@ export default function Home() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {caseWorkspaceOpen && <MaintenanceCaseWorkspace machines={machines} initialMachineId={selected.id} onClose={() => setCaseWorkspaceOpen(false)} onSave={saveMaintenanceCase} />}
+      {caseWorkspaceOpen && <MaintenanceCaseWorkspace machines={machines} initialMachineId={selected.id} initialCase={editingCase} onClose={() => { setCaseWorkspaceOpen(false); setEditingCase(undefined); }} onSave={saveMaintenanceCase} />}
 
       <MachineProfileSheet
         key={`${selected.id}-${assetProfileOpen}`}
@@ -754,6 +734,7 @@ export default function Home() {
         onEdit={() => openEditor('edit')}
         onRegisterMaintenance={() => { setAssetProfileOpen(false); setMaintenanceDialogOpen(true); }}
         onRegisterReading={() => { setAssetProfileOpen(false); setReadingDialogOpen(true); }}
+        onContinueCase={(item) => { setEditingCase(item); setAssetProfileOpen(false); setCaseWorkspaceOpen(true); }}
         onCreateCase={() => { setAssetProfileOpen(false); setCaseWorkspaceOpen(true); }}
         onOpenDocuments={() => {
           setAssetProfileOpen(false);
