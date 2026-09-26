@@ -1060,7 +1060,42 @@ button.machine-row.selected { box-shadow: inset 4px 0 #7657ff; }
 .experiment-reset-confirmation { display: grid; gap: 7px; margin-top: 8px; color: #4d5870; font-size: 12px; }
 .experiment-reset-confirmation strong { color: #14203a; font-family: var(--font-tech); letter-spacing: .08em; }
 .experiment-reset-confirmation [data-slot='input'] { height: 43px; font-family: var(--font-tech); font-weight: 800; letter-spacing: .08em; }
-@media (max-width: 520px) { .experiment-scenario-options { grid-template-columns: 1fr; } }
+.experiment-participant-fields { display: grid; grid-template-columns: 1.1fr .8fr 1fr; gap: 9px; }
+.experiment-participant-fields label { display: grid; gap: 6px; min-width: 0; color: #43506a; font-size: 11px; font-weight: 780; }
+.experiment-participant-fields input,.experiment-participant-fields select { width: 100%; height: 39px; padding: 0 10px; color: #17233d; border: 1px solid #d6deea; border-radius: 10px; background: #fff; font: 700 12px var(--font-display); outline: none; }
+.experiment-participant-fields input:focus,.experiment-participant-fields select:focus { border-color: #7254ff; box-shadow: 0 0 0 3px #7254ff1c; }
+.experiment-dialog-actions-secondary { margin-right: auto; }
+
+.experiment-runner { position: fixed; z-index: 80; right: 22px; bottom: 20px; width: min(390px,calc(100vw - 28px)); overflow: hidden; color: #17233d; border: 1px solid #c9d6e8; border-radius: 18px; background: rgba(255,255,255,.98); box-shadow: 0 22px 60px rgba(8,24,52,.28); backdrop-filter: blur(16px); }
+.experiment-runner > header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 13px 14px; color: #fff; background: radial-gradient(circle at 80% 0,rgba(52,224,195,.22),transparent 10rem),linear-gradient(110deg,#07172e,#173866); }
+.experiment-runner header div:first-child span,.experiment-runner header div:first-child strong,.experiment-runner header div:first-child small { display: block; }
+.experiment-runner header div:first-child span { color: #5ee8d4; font: 850 9px var(--font-tech); letter-spacing: .09em; }
+.experiment-runner header div:first-child strong { margin-top: 3px; font-size: 15px; }
+.experiment-runner header div:first-child small { margin-top: 2px; color: #aebbd1; font-size: 10px; }
+.experiment-runner header > button { display: grid; width: 30px; height: 30px; place-items: center; color: #dce7f8; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; background: rgba(255,255,255,.06); }
+.experiment-runner header > button svg { width: 16px; }
+.experiment-runner-time { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: #caff4d; border: 1px solid rgba(202,255,77,.25); border-radius: 9px; background: rgba(0,0,0,.18); }
+.experiment-runner-time svg { width: 14px; }
+.experiment-runner-time b { min-width: 54px; font: 850 13px var(--font-tech); }
+.experiment-runner.collapsed { width: 330px; }
+.experiment-runner-body { display: grid; gap: 13px; padding: 14px; }
+.experiment-task-progress { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
+.experiment-task-progress i { height: 5px; border-radius: 99px; background: #e2e8f1; }
+.experiment-task-progress i.active { background: #7254ff; box-shadow: 0 0 8px #7254ff55; }
+.experiment-task-progress i.done { background: #21c9ae; }
+.experiment-task-copy strong { color: #111e37; font-size: 15px; }
+.experiment-task-copy p { margin: 4px 0 0; color: #59677f; font-size: 12px; line-height: 1.45; }
+.experiment-primary-action,.experiment-stop-action { width: 100%; height: 40px; }
+.experiment-primary-action { background: linear-gradient(110deg,#5d42e8,#7554ff)!important; }
+.experiment-stop-action { color: #fff!important; background: linear-gradient(110deg,#e64f68,#f16b53)!important; }
+.experiment-task-review { display: grid; gap: 10px; padding-top: 2px; }
+.experiment-task-review label { display: grid; gap: 5px; color: #43516b; font-size: 10.5px; font-weight: 780; }
+.experiment-review-row { display: grid; grid-template-columns: 1.3fr .7fr; gap: 8px; }
+.experiment-task-review input,.experiment-task-review select,.experiment-task-review textarea { width: 100%; padding: 8px 9px; color: #17233d; border: 1px solid #d4ddea; border-radius: 9px; background: #fff; font: 650 12px var(--font-display); outline: none; resize: vertical; }
+.experiment-task-review input,.experiment-task-review select { height: 36px; }
+.experiment-export-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #5b44d7; font-size: 10.5px; font-weight: 760; }
+.experiment-export-link svg { width: 13px; }
+@media (max-width: 520px) { .experiment-scenario-options { grid-template-columns: 1fr; } .experiment-participant-fields { grid-template-columns: 1fr; } .experiment-runner { right: 14px; bottom: 12px; } }
 .top-bar { height: 86px; padding-inline: 28px; }
 .top-heading { min-width: 350px; }
 .top-heading > div { min-width: 0; }

@@ -17,6 +17,7 @@ import { MaintenanceCaseWorkspace } from '@/components/maintenance-case-workspac
 import { MaintenanceRecordDialog } from '@/components/maintenance-record-dialog';
 import { MachineProfileSheet } from '@/components/machine-profile-sheet';
 import { MeterReadingDialog } from '@/components/meter-reading-dialog';
+import { ExperimentRunner } from '@/components/experiment-runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,6 +49,15 @@ import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate,
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 import { experimentScenarios, getExperimentScenario, type ExperimentScenarioId } from '@/lib/experiment-scenarios';
+import {
+  EXPERIMENT_ACTIVE_KEY,
+  EXPERIMENT_RESULTS_KEY,
+  cancelExperimentSession,
+  createExperimentSession,
+  experimentSessionsToCsv,
+  type ExperimentPhase,
+  type ExperimentSession,
+} from '@/lib/experiment-session';
 
 type WebMcpContext = {
   registerTool: (
@@ -136,6 +146,11 @@ export default function Home() {
   const [resetDemoOpen, setResetDemoOpen] = useState(false);
   const [resetConfirmation, setResetConfirmation] = useState('');
   const [experimentScenarioId, setExperimentScenarioId] = useState<ExperimentScenarioId>('A');
+  const [experimentParticipantCode, setExperimentParticipantCode] = useState('');
+  const [experimentPhase, setExperimentPhase] = useState<ExperimentPhase>('Piloto');
+  const [experimentProfile, setExperimentProfile] = useState('Estudiante');
+  const [activeExperiment, setActiveExperiment] = useState<ExperimentSession | null>(null);
+  const [experimentResults, setExperimentResults] = useState<ExperimentSession[]>([]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
@@ -234,6 +249,29 @@ export default function Home() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    try {
+      const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
+      const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
+      if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
+      if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+    } catch {
+      setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (activeExperiment) window.localStorage.setItem(EXPERIMENT_ACTIVE_KEY, JSON.stringify(activeExperiment));
+      else window.localStorage.removeItem(EXPERIMENT_ACTIVE_KEY);
+    } catch { /* La prueba continúa en memoria. */ }
+  }, [activeExperiment]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(EXPERIMENT_RESULTS_KEY, JSON.stringify(experimentResults)); }
+    catch { /* La prueba continúa en memoria. */ }
+  }, [experimentResults]);
 
   useEffect(() => {
     if (!storageReady || storageBlocked) return;
@@ -412,11 +450,37 @@ export default function Home() {
     setCaseWorkspaceOpen(false);
     setReadingDialogOpen(false);
     setMaintenanceDialogOpen(false);
+    if (activeExperiment?.status === 'active') {
+      setExperimentResults((current) => [...current, cancelExperimentSession(activeExperiment)]);
+    }
+    setActiveExperiment(createExperimentSession({
+      participantCode: experimentParticipantCode,
+      scenarioId: experimentScenarioId,
+      phase: experimentPhase,
+      profile: experimentProfile,
+    }));
     setResetDemoOpen(false);
     setResetConfirmation('');
     setMobileNavOpen(false);
-    setNotice(`${scenario.title} preparada: ${scenario.priorityMachineId} vencido por ${scenario.overdueHours} h`);
+    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: ${scenario.priorityMachineId} vencido por ${scenario.overdueHours} h`);
     window.setTimeout(() => setNotice(null), 3200);
+  }
+
+  function completeExperiment(session: ExperimentSession) {
+    setExperimentResults((current) => [...current, session]);
+    setActiveExperiment(null);
+    setNotice(`Prueba de ${session.participantCode} completada y guardada.`);
+    window.setTimeout(() => setNotice(null), 3600);
+  }
+
+  function exportExperimentResults() {
+    const sessions = activeExperiment ? [...experimentResults, activeExperiment] : experimentResults;
+    if (sessions.length === 0) {
+      setNotice('Todavía no hay resultados experimentales para exportar.');
+      window.setTimeout(() => setNotice(null), 2600);
+      return;
+    }
+    downloadText(experimentSessionsToCsv(sessions), `mantis-resultados-experimento-${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   function openEditor(mode: 'create' | 'edit') {
@@ -690,6 +754,7 @@ export default function Home() {
 
       {storageError && <div className="storage-error" role="alert"><strong>{storageError}</strong><Button onClick={() => setBackupOpen(true)}>Abrir respaldo</Button></div>}
       {notice && !storageError && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
+      {activeExperiment && <ExperimentRunner session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
       <BackupDialog key={String(backupOpen)} open={backupOpen} onOpenChange={setBackupOpen} data={data} ready={storageReady} blocked={storageBlocked} onRestore={restoreData} onExportOriginal={exportOriginal} onUndo={() => { const raw = window.localStorage.getItem(RECOVERY_KEY); if (!raw) throw new Error('No hay copia previa a una restauración.'); return parseBackup(raw); }} />
 
       <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
@@ -707,6 +772,11 @@ export default function Home() {
               </button>;
             })}
           </fieldset>
+          <div className="experiment-participant-fields">
+            <label><span>Código del participante</span><Input autoComplete="off" value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value.toUpperCase())} placeholder="Ej. P01" /></label>
+            <label><span>Fase</span><select value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
+            <label><span>Perfil</span><Input value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
+          </div>
           <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
             <div><span>01</span><p><strong>Prioridad inicial</strong><small>{experimentScenarios[experimentScenarioId].priorityMachineId} vencido por {experimentScenarios[experimentScenarioId].overdueHours} h</small></p></div>
             <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
@@ -717,8 +787,9 @@ export default function Home() {
             <Input id="experiment-reset-code" autoComplete="off" value={resetConfirmation} onChange={(event) => setResetConfirmation(event.target.value.toUpperCase())} placeholder={EXPERIMENT_RESET_CODE} />
           </label>
           <AlertDialogFooter>
+            <div className="experiment-dialog-actions-secondary">{experimentResults.length > 0 && <Button type="button" variant="outline" onClick={exportExperimentResults}>Exportar {experimentResults.length} prueba{experimentResults.length === 1 ? '' : 's'}</Button>}</div>
             <AlertDialogCancel>Conservar prueba actual</AlertDialogCancel>
-            <AlertDialogAction disabled={resetConfirmation.trim() !== EXPERIMENT_RESET_CODE} onClick={resetDemoScenario}>Preparar prueba {experimentScenarioId}</AlertDialogAction>
+            <AlertDialogAction disabled={resetConfirmation.trim() !== EXPERIMENT_RESET_CODE || experimentParticipantCode.trim().length < 2} onClick={resetDemoScenario}>Preparar prueba {experimentScenarioId}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
