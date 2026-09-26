@@ -24,6 +24,7 @@ export type MaintenanceCase = {
   reviewStatus: CaseReviewStatus;
   completeness: number;
   createdAt: string;
+  updatedAt?: string;
 };
 
 type StoredMaintenanceCase = Omit<MaintenanceCase, 'consequences' | 'reviewStatus'> & {

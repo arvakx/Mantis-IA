@@ -137,8 +137,8 @@ export function MachineEditorSheet({
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = form.id.trim().toUpperCase().replace(/\s+/g, '-');
-    const hours = Number(form.hours);
-    const lastServiceHours = Number(form.lastServiceHours);
+    const hours = mode === 'edit' && machine ? machine.hours : Number(form.hours);
+    const lastServiceHours = mode === 'edit' && machine ? machine.lastServiceHours : Number(form.lastServiceHours);
     const maintenanceInterval = Number(form.maintenanceInterval);
 
     if (!id || !form.name.trim() || !form.type.trim() || !form.location.trim()) {
@@ -182,7 +182,7 @@ export function MachineEditorSheet({
       maintenanceInterval,
       health: previousHealth,
       status,
-      lastService: form.lastService.trim() || 'Sin servicio registrado',
+      lastService: mode === 'edit' && machine ? machine.lastService : form.lastService.trim() || 'Sin servicio registrado',
       nextTask: form.nextTask.trim(),
       function: form.function.trim(),
       operatingContext: form.operatingContext.trim(),
@@ -219,8 +219,8 @@ export function MachineEditorSheet({
                 <label className="form-field validation-required" htmlFor="asset-manufacturer"><span><Factory /> Fabricante o marca <em>VALIDAR</em></span><Input id="asset-manufacturer" value={form.manufacturer} onChange={(event) => update('manufacturer', event.target.value)} placeholder="Ej. Siemens" /><small>Copiar exactamente desde la placa o el manual técnico.</small></label>
                 <label className="form-field validation-required" htmlFor="asset-model"><span><Tag /> Modelo <em>VALIDAR</em></span><Input id="asset-model" value={form.model} onChange={(event) => update('model', event.target.value)} placeholder="Ej. 1LE1" /><small>No confundir con el tipo general del equipo.</small></label>
                 <label className="form-field form-span-two" htmlFor="asset-serial"><span><Hash /> Número de serie</span><Input id="asset-serial" value={form.serialNumber} onChange={(event) => update('serialNumber', event.target.value)} placeholder="Ej. SN-2026-004" /><small>Regístralo si está disponible y legible en la placa.</small></label>
-                <label className="form-field" htmlFor="asset-hours"><span><Activity /> Horas actuales</span><Input id="asset-hours" type="number" min="0" step="0.1" value={form.hours} onChange={(event) => update('hours', event.target.value)} /></label>
-                <label className="form-field" htmlFor="asset-last-service-hours"><span><ClipboardCheck /> Horas en último servicio</span><Input id="asset-last-service-hours" type="number" min="0" step="0.1" value={form.lastServiceHours} onChange={(event) => update('lastServiceHours', event.target.value)} /></label>
+                <label className="form-field" htmlFor="asset-hours"><span><Activity /> Horas actuales</span>{mode === 'edit' && <small>Para actualizarlas, usa «Lectura».</small>}<Input id="asset-hours" disabled={mode === 'edit'} title="Actualiza este contador desde Lectura." type="number" min="0" step="0.1" value={form.hours} onChange={(event) => update('hours', event.target.value)} /></label>
+                <label className="form-field" htmlFor="asset-last-service-hours"><span><ClipboardCheck /> Horas en último servicio</span>{mode === 'edit' && <small>Para registrar una intervención, usa «Servicio».</small>}<Input id="asset-last-service-hours" disabled={mode === 'edit'} title="Registra el mantenimiento desde Servicio." type="number" min="0" step="0.1" value={form.lastServiceHours} onChange={(event) => update('lastServiceHours', event.target.value)} /></label>
                 <label className="form-field" htmlFor="asset-interval"><span><Wrench /> Intervalo preventivo</span><Input id="asset-interval" type="number" min="1" step="1" value={form.maintenanceInterval} onChange={(event) => update('maintenanceInterval', event.target.value)} /><small>Cantidad de horas entre un mantenimiento y el siguiente.</small></label>
                 <div className={`service-calculation form-span-three ${previewDelta <= 0 ? 'service-calculation-overdue' : ''}`}><div><span>PRÓXIMO SERVICIO CALCULADO</span><strong>{previewIsValid ? `${formatHours(previewNextService)} h` : 'Completa los contadores'}</strong></div>{previewIsValid && <p>{previewDelta <= 0 ? `${formatHours(Math.abs(previewDelta))} h vencidas` : `${formatHours(previewDelta)} h restantes`}<small>Último servicio ({formatHours(previewLastServiceHours)} h) + intervalo ({formatHours(previewInterval)} h)</small></p>}</div>
               </div>
@@ -240,7 +240,7 @@ export function MachineEditorSheet({
               <div className="form-section-head"><span>03</span><div><h3>Plan y evidencia</h3><p>Qué se hará y de dónde proviene la información.</p></div></div>
               <div className="form-grid">
                 <label className="form-field form-span-two" htmlFor="asset-task"><span><Wrench /> Próxima tarea preventiva</span><Input id="asset-task" value={form.nextTask} onChange={(event) => update('nextTask', event.target.value)} placeholder="Ej. Revisar lubricación y alineación" /></label>
-                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Último servicio</span><Input id="asset-last-service" value={form.lastService} onChange={(event) => update('lastService', event.target.value)} placeholder="Ej. 09 sep 2026" /></label>
+                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Último servicio</span><Input id="asset-last-service" disabled={mode === 'edit'} value={form.lastService} onChange={(event) => update('lastService', event.target.value)} placeholder="Ej. 09 sep 2026" /></label>
                 <label className="form-field validation-required" htmlFor="asset-source"><span><Database /> Fuente del dato <em>OBLIGATORIA AL VALIDAR</em></span><Input id="asset-source" value={form.source} onChange={(event) => update('source', event.target.value)} placeholder="Manual técnico, medición, historial o revisión del técnico" /><small>Identifica de dónde salió la información para que pueda comprobarse.</small></label>
                 <label className="form-field" htmlFor="asset-validation"><span><CheckCircle2 /> Estado de validación de los datos</span><NativeSelect id="asset-validation" className="form-native-select" value={form.dataStatus} onChange={(event) => update('dataStatus', event.target.value as DataStatus)}><NativeSelectOption value="Demostrativo">Demostrativo · solo prueba</NativeSelectOption><NativeSelectOption value="Pendiente de validación">Pendiente · requiere validación experimental</NativeSelectOption><NativeSelectOption value="Validado">Validado · fuente y revisión confirmadas</NativeSelectOption></NativeSelect><small className="validation-select-help">“Vencida” pertenece al estado de mantenimiento, no a la validez de los datos.</small></label>
               </div>
