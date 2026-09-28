@@ -91,14 +91,14 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
   return (
     <main className="auth-shell">
-      <section className="auth-story" aria-label="Presentación de Mantis IA">
+      <section className="auth-story" aria-label="Presentación de Mantis">
         <div className="auth-glow auth-glow-one" />
         <div className="auth-glow auth-glow-two" />
         <div className="auth-grid" aria-hidden="true" />
 
         <div className="auth-brand">
           <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} priority /><i /></div>
-          <div><strong>Mantis IA</strong><span>Maintenance intelligence system</span></div>
+          <div><strong>Mantis</strong><span>Gestión visual de mantenimiento</span></div>
         </div>
 
         <div className="auth-story-copy">
@@ -127,7 +127,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
       <section className="auth-entry">
         <div className="auth-mobile-brand">
           <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} /><i /></div>
-          <strong>Mantis IA</strong>
+          <strong>Mantis</strong>
         </div>
 
         <div className="auth-card">
@@ -158,7 +158,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
                   <button type="button" onClick={() => setMessage({ kind: 'info', text: 'La recuperación segura se conectará con la autenticación real.' })}>¿Olvidaste tu contraseña?</button>
                 </div>
                 {message && <output className={`auth-message ${message.kind}`}>{message.kind === 'info' && <CheckCircle2 />}{message.text}</output>}
-                <Button type="submit" className="auth-submit" disabled={loading}>Entrar a Mantis IA <ArrowRight data-icon="inline-end" /></Button>
+                <Button type="submit" className="auth-submit" disabled={loading}>Entrar a Mantis <ArrowRight data-icon="inline-end" /></Button>
               </form>
             </TabsContent>
 
@@ -188,7 +188,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
           <p className="auth-disclaimer"><ShieldCheck /> Este acceso guarda una sesión únicamente en tu navegador. La autenticación segura se conectará en la fase de backend.</p>
         </div>
 
-        <p className="auth-footnote">Mantis IA · Prototipo académico de mantenimiento preventivo inteligente</p>
+        <p className="auth-footnote">Mantis · Prototipo académico de gestión de mantenimiento</p>
       </section>
     </main>
   );

@@ -317,7 +317,7 @@ export function MachineProfileSheet({
 
         <div className="asset-sheet-actions">
           <div><CheckCircle2 /><span>La decisión final siempre queda en manos del técnico.</span></div>
-          <div className="asset-action-buttons"><Button variant="outline" onClick={onEdit}>Editar datos</Button>{assistantEnabled && <Button onClick={onAskAssistant}><Bot data-icon="inline-start" /> Consultar con Mantis IA <Sparkles data-icon="inline-end" /></Button>}</div>
+          <div className="asset-action-buttons"><Button variant="outline" onClick={onEdit}>Editar datos</Button>{assistantEnabled && <Button onClick={onAskAssistant}><Bot data-icon="inline-start" /> Consultar asistente <Sparkles data-icon="inline-end" /></Button>}</div>
         </div>
       </SheetContent>
     </Sheet>

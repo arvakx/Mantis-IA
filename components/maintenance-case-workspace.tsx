@@ -186,7 +186,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
     <dialog className="case-workspace" open aria-labelledby="case-workspace-title">
       <header className="case-topbar">
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Volver al tablero"><ArrowLeft /></Button>
-        <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis IA</strong><small>Espacio de decisión RCM</small></div></div>
+        <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis</strong><small>Espacio de decisión RCM</small></div></div>
         <div className="case-top-title"><span>ANÁLISIS RCM</span><strong>{initialCase ? 'Continuar caso de mantenimiento' : 'Nuevo caso de mantenimiento'}</strong></div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar caso"><X /></Button>
       </header>

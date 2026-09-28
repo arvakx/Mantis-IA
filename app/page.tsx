@@ -324,7 +324,7 @@ export default function Home() {
     const lifecycle = new AbortController();
 
     const reportError = (error: unknown) => {
-      console.warn('No fue posible registrar una herramienta de Mantis IA.', error);
+      console.warn('No fue posible registrar una herramienta de Mantis.', error);
     };
 
     void Promise.resolve(context.registerTool({
@@ -375,7 +375,7 @@ export default function Home() {
           currentHours: machine.hours + additionalHours,
           addedHours: additionalHours,
           recordedAt: new Date().toISOString(),
-          responsible: 'Registro mediante Mantis IA',
+          responsible: 'Registro mediante Mantis',
           source: 'Actualización solicitada mediante herramienta local',
           note: 'Pendiente de confirmación contra el horómetro físico.',
           dataStatus: 'Pendiente de validación',
@@ -610,7 +610,7 @@ export default function Home() {
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={48} height={48} priority /></div>
-          <div><p>Mantis IA</p><span>Gestión visual de mantenimiento</span></div>
+          <div><p>Mantis</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
         <nav className="primary-nav" aria-label="Navegación principal">
@@ -651,7 +651,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div className="mobile-brand" aria-label="Mantis IA"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis IA</span></div>
+            <div className="mobile-brand" aria-label="Mantis"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {viewHeading.breadcrumb}</p><div className="top-title-line"><h1>{viewHeading.title}</h1><span>{viewHeading.description}</span></div></div>
           </div>
           <div className="top-actions">
@@ -859,14 +859,14 @@ export default function Home() {
 
       {AI_FEATURES_ENABLED && <Sheet open={assistantOpen} onOpenChange={setAssistantOpen}>
         <SheetContent className="assistant-sheet sm:max-w-[520px]" showCloseButton>
-          <SheetHeader className="assistant-head"><div className="assistant-avatar"><Bot /></div><div><div className="assistant-title-row"><SheetTitle>Mantis IA</SheetTitle><Badge className="demo-badge">MODO DEMO</Badge></div><SheetDescription>Asistente de mantenimiento con respuestas trazables.</SheetDescription></div></SheetHeader>
+          <SheetHeader className="assistant-head"><div className="assistant-avatar"><Bot /></div><div><div className="assistant-title-row"><SheetTitle>Asistente Mantis</SheetTitle><Badge className="demo-badge">MODO DEMO</Badge></div><SheetDescription>Asistente demostrativo con respuestas trazables.</SheetDescription></div></SheetHeader>
           <div className="assistant-context"><span>CONTEXTO ACTIVO</span><div><Activity /><strong>{selected.name}</strong><small>{selected.id} · {formatHours(selected.hours)} h</small></div></div>
           <div className="assistant-thread">
             <div className="assistant-welcome"><Sparkles /><h3>¿Qué necesitas entender?</h3><p>Puedo explicar alertas, resumir historiales y guiar registros usando los datos disponibles.</p></div>
             {!assistantReply && <div className="suggestion-grid"><button onClick={() => setPrompt('¿Por qué esta máquina requiere atención?')}>¿Por qué requiere atención?</button><button onClick={() => setPrompt('¿Qué debo inspeccionar primero?')}>¿Qué inspecciono primero?</button><button onClick={() => setPrompt('Resume el historial reciente')}>Resumir historial</button></div>}
             {assistantReply && <div className="assistant-response"><div className="response-icon"><Bot /></div><div><p>{assistantReply}</p><div className="source-chip"><FileText /> Fuente: {assistantSource} · {selected.id}</div><div className="assistant-response-actions"><Button onClick={() => { setAssistantOpen(false); setMaintenanceDialogOpen(true); }}><Wrench data-icon="inline-start" /> Registrar servicio</Button><Button variant="outline" onClick={() => { setAssistantOpen(false); setCaseWorkspaceOpen(true); }}><ClipboardCheck data-icon="inline-start" /> Abrir caso RCM</Button></div></div></div>}
           </div>
-          <form className="assistant-composer" onSubmit={askAssistant}><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Pregúntale sobre esta máquina..." aria-label="Pregunta para Mantis IA" /><div><span><ShieldCheck /> Las acciones requieren confirmación</span><Button type="submit" size="icon" aria-label="Enviar pregunta"><Send /></Button></div></form>
+          <form className="assistant-composer" onSubmit={askAssistant}><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Pregunta sobre esta máquina..." aria-label="Pregunta para el asistente demostrativo" /><div><span><ShieldCheck /> Las acciones requieren confirmación</span><Button type="submit" size="icon" aria-label="Enviar pregunta"><Send /></Button></div></form>
         </SheetContent>
       </Sheet>}
     </main>
