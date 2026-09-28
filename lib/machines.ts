@@ -150,6 +150,16 @@ export function getServiceProgress(machine: Pick<Machine, 'hours' | 'lastService
   return Math.min((elapsedSinceService / machine.maintenanceInterval) * 100, 100);
 }
 
+/**
+ * Porcentaje del intervalo preventivo que todavía está disponible.
+ * Es un indicador trazable del escenario registrado, no un diagnóstico físico.
+ */
+export function calculatePreventiveIndex(machine: Pick<Machine, 'hours' | 'lastServiceHours' | 'maintenanceInterval'>) {
+  if (!Number.isFinite(machine.maintenanceInterval) || machine.maintenanceInterval <= 0) return 0;
+  const remaining = getNextServiceAt(machine) - machine.hours;
+  return Math.max(0, Math.min(100, Math.round((remaining / machine.maintenanceInterval) * 100)));
+}
+
 export function calculateMachineStatus(hours: number, lastServiceHours: number, maintenanceInterval: number): MachineStatus {
   const nextServiceAt = lastServiceHours + maintenanceInterval;
   if (hours >= nextServiceAt) return 'Vencida';

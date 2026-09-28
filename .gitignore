@@ -18,8 +18,12 @@ build/
 coverage/
 .wrangler/
 outputs/
+output/
 work/
 next-env.d.ts
+tsconfig.tsbuildinfo
+.sites-runtime/
+tools/**/node_modules/
 
 # Python
 __pycache__/

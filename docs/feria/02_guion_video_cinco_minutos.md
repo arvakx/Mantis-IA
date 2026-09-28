@@ -21,7 +21,7 @@ En los laboratorios universitarios, la información de las máquinas y sus mante
 
 **Narración base**
 
-El prototipo organiza cada máquina mediante una ficha central. La prioridad preventiva se calcula con tres datos trazables: horas actuales, horas del último servicio e intervalo programado. También permite registrar lecturas, intervenciones, responsables, fuentes, casos RCM y documentos. Las decisiones técnicas siguen bajo responsabilidad humana y la salud del activo se muestra como un elemento demostrativo que todavía no participa en la prioridad.
+El prototipo organiza cada máquina mediante una ficha central. La prioridad preventiva se calcula con tres datos trazables: horas actuales, horas del último servicio e intervalo programado. También permite registrar lecturas, intervenciones, responsables, fuentes, casos RCM y documentos. El índice preventivo muestra el porcentaje del intervalo que aún está disponible; no diagnostica la condición física ni reemplaza la decisión técnica humana.
 
 **Visuales**
 
@@ -92,4 +92,3 @@ La siguiente fase consiste en validar el flujo con responsables de laboratorio, 
 - Las capturas no contienen datos ficticios presentados como reales.
 - La narración distingue prototipo, demostración y evidencia validada.
 - El enlace final es público y el QR del póster funciona desde otro dispositivo.
-

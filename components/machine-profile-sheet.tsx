@@ -31,7 +31,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { formatHours, getNextServiceAt, getServiceProgress, type Machine, statusStyles } from '@/lib/machines';
+import { calculatePreventiveIndex, formatHours, getNextServiceAt, getServiceProgress, type Machine, statusStyles } from '@/lib/machines';
 import { formatMaintenanceDate, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { type AssetDocument } from '@/lib/documents';
@@ -80,6 +80,7 @@ export function MachineProfileSheet({
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const nextServiceAt = getNextServiceAt(machine);
   const serviceDelta = nextServiceAt - machine.hours;
+  const preventiveIndex = calculatePreventiveIndex(machine);
   const progress = getServiceProgress(machine);
   const profileEvidenceState = machine.dataStatus === 'Validado'
     ? 'ready'
@@ -100,7 +101,7 @@ export function MachineProfileSheet({
     },
     { label: 'Plan preventivo', detail: 'Intervalo y tarea listos para revisión técnica', state: machine.dataStatus === 'Validado' ? 'ready' : 'draft' },
     { label: 'Expediente documental', detail: documents.length > 0 ? `${documents.length} documento${documents.length === 1 ? '' : 's'} vinculado${documents.length === 1 ? '' : 's'} al activo` : 'Pendiente de cargar y referenciar', state: documents.length > 0 ? 'draft' : 'pending' },
-    { label: 'Historial de mantenimiento', detail: latestMaintenance ? `${maintenanceRecords.length} intervención${maintenanceRecords.length === 1 ? '' : 'es'} · Última: ${formatMaintenanceDate(latestMaintenance.performedAt)}` : 'Aún no hay intervenciones ejecutadas', state: latestMaintenance ? latestMaintenance.dataStatus === 'Validado' ? 'ready' : latestMaintenance.dataStatus === 'Demostrativo' ? 'demo' : 'draft' : 'pending' },
+    { label: 'Historial de mantenimiento', detail: latestMaintenance ? `${maintenanceRecords.length} ${maintenanceRecords.length === 1 ? 'intervención' : 'intervenciones'} · Última: ${formatMaintenanceDate(latestMaintenance.performedAt)}` : 'Aún no hay intervenciones ejecutadas', state: latestMaintenance ? latestMaintenance.dataStatus === 'Validado' ? 'ready' : latestMaintenance.dataStatus === 'Demostrativo' ? 'demo' : 'draft' : 'pending' },
     { label: 'Historial de lecturas', detail: latestReading ? `${readings.length} registro${readings.length === 1 ? '' : 's'} · Último: ${formatReadingDate(latestReading.recordedAt)}` : 'Aún no hay lecturas trazables', state: readingEvidenceState },
     { label: 'Análisis RCM', detail: cases.length ? `${cases.length} caso(s); ${cases.filter((item) => item.reviewStatus === 'Validado por técnico').length} validado(s) por técnico` : 'Sin casos registrados para este activo', state: cases.length ? 'draft' : 'pending' },
   ] as const;
@@ -133,14 +134,14 @@ export function MachineProfileSheet({
           {section === 'Resumen' && <>
           <section className="asset-hero-card">
             <div className="asset-condition">
-              <div className="asset-condition-ring" style={{ '--score': `${machine.health}%` } as React.CSSProperties}>
-                <strong>{machine.health}</strong>
+              <div className="asset-condition-ring" style={{ '--score': `${preventiveIndex}%` } as React.CSSProperties}>
+                <strong>{preventiveIndex}</strong>
                 <span>/ 100</span>
               </div>
               <div>
-                <span>INDICADOR VISUAL · DEMO</span>
-                <strong>{machine.health}/100 · No validado</strong>
-                <small>La fórmula sigue pendiente de datos reales; no es un diagnóstico ni define la prioridad.</small>
+                <span>ÍNDICE PREVENTIVO</span>
+                <strong>{preventiveIndex}/100 · Calculado</strong>
+                <small>Porcentaje del intervalo preventivo todavía disponible. No diagnostica la condición física.</small>
               </div>
             </div>
             <div className="asset-function">
@@ -163,7 +164,7 @@ export function MachineProfileSheet({
             <div className={`identity-validation-state ${technicalIdentityComplete ? 'complete' : 'pending'}`}>
               <ShieldCheck />
               <div><strong>{technicalIdentityComplete ? 'Identidad técnica registrada' : 'Identidad pendiente de validación'}</strong><span>{technicalIdentityComplete ? 'Fabricante y modelo están documentados; su confiabilidad depende del estado y la fuente del activo.' : 'Verifica fabricante y modelo directamente en la placa, el manual técnico o con el responsable del laboratorio.'}</span></div>
-              <Badge variant="outline">{technicalIdentityComplete ? machine.dataStatus.toUpperCase() : 'VALIDAR'}</Badge>
+              <Badge variant="outline">{technicalIdentityComplete ? machine.dataStatus.toUpperCase() : 'POR VERIFICAR'}</Badge>
             </div>
           </section>
 
@@ -183,7 +184,7 @@ export function MachineProfileSheet({
             <div className="asset-standard">
               <ShieldCheck />
               <div><span>ESTÁNDAR DE DESEMPEÑO</span><strong className={!machine.performanceStandard ? 'pending-value' : undefined}>{machine.performanceStandard || 'Sin dato registrado'}</strong></div>
-              <Badge variant="outline">{machine.performanceStandard && machine.dataStatus === 'Validado' ? 'VALIDADO' : 'VALIDAR EN EXPERIMENTO'}</Badge>
+              <Badge variant="outline">{machine.performanceStandard && machine.dataStatus === 'Validado' ? 'VALIDADO' : 'VALIDACIÓN TÉCNICA'}</Badge>
             </div>
           </section>
 
@@ -317,7 +318,7 @@ export function MachineProfileSheet({
 
         <div className="asset-sheet-actions">
           <div><CheckCircle2 /><span>La decisión final siempre queda en manos del técnico.</span></div>
-          <div className="asset-action-buttons"><Button variant="outline" onClick={onEdit}>Editar datos</Button>{assistantEnabled && <Button onClick={onAskAssistant}><Bot data-icon="inline-start" /> Consultar con Mantis IA <Sparkles data-icon="inline-end" /></Button>}</div>
+          <div className="asset-action-buttons"><Button variant="outline" onClick={onEdit}>Editar datos</Button>{assistantEnabled && <Button onClick={onAskAssistant}><Bot data-icon="inline-start" /> Consultar asistente <Sparkles data-icon="inline-end" /></Button>}</div>
         </div>
       </SheetContent>
     </Sheet>

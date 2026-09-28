@@ -50,7 +50,7 @@ Los botones de navegación ahora tienen nombre accesible y título aun cuando el
 
 ## Límites que deben explicarse en la feria
 
-- La salud del activo es demostrativa y no define prioridad.
+- El índice preventivo se calcula con horas actuales, último servicio e intervalo; no diagnostica condición física.
 - La prioridad utiliza horas e intervalo preventivo, no predicción de fallas.
 - Completitud RCM no garantiza corrección técnica.
 - Documentación conserva referencias y nombres de archivo; no es almacenamiento de los archivos originales.

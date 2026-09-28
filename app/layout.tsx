@@ -24,7 +24,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Mantis IA | Gestión de mantenimiento',
+  title: 'Mantis | Gestión de mantenimiento',
   description:
     'Plataforma visual para planificar y documentar el mantenimiento preventivo de maquinaria.',
   icons: {

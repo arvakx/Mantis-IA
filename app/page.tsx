@@ -17,6 +17,7 @@ import { MaintenanceCaseWorkspace } from '@/components/maintenance-case-workspac
 import { MaintenanceRecordDialog } from '@/components/maintenance-record-dialog';
 import { MachineProfileSheet } from '@/components/machine-profile-sheet';
 import { MeterReadingDialog } from '@/components/meter-reading-dialog';
+import { ExperimentRunner } from '@/components/experiment-runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +36,7 @@ import {
 } from '@/components/ui/sheet';
 import {
   calculateMachineStatus,
+  calculatePreventiveIndex,
   formatHours,
   getNextServiceAt,
   getServiceProgress,
@@ -44,9 +46,19 @@ import {
   type MachineStatus,
 } from '@/lib/machines';
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
-import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, type MaintenanceRecord } from '@/lib/maintenance-records';
+import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, sortMaintenanceByExecution, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
+import { experimentScenarios, getExperimentScenario, type ExperimentScenarioId } from '@/lib/experiment-scenarios';
+import {
+  EXPERIMENT_ACTIVE_KEY,
+  EXPERIMENT_RESULTS_KEY,
+  cancelExperimentSession,
+  createExperimentSession,
+  experimentSessionsToCsv,
+  type ExperimentPhase,
+  type ExperimentSession,
+} from '@/lib/experiment-session';
 
 type WebMcpContext = {
   registerTool: (
@@ -76,6 +88,7 @@ const READINGS_STORAGE_KEY = 'mantis-ia-meter-readings-v1';
 const MAINTENANCE_STORAGE_KEY = 'mantis-ia-maintenance-records-v1';
 const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
+const EXPERIMENT_PARTICIPANT_CODES = Array.from({ length: 10 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`);
 // Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
 const AI_FEATURES_ENABLED = false;
 const EXPERIMENT_RESET_CODE = 'MANTIS';
@@ -134,12 +147,23 @@ export default function Home() {
   const [maintenanceDialogOpen, setMaintenanceDialogOpen] = useState(false);
   const [resetDemoOpen, setResetDemoOpen] = useState(false);
   const [resetConfirmation, setResetConfirmation] = useState('');
+  const [experimentScenarioId, setExperimentScenarioId] = useState<ExperimentScenarioId>('A');
+  const [experimentParticipantCode, setExperimentParticipantCode] = useState('');
+  const [experimentPhase, setExperimentPhase] = useState<ExperimentPhase>('Definitiva');
+  const [experimentProfile, setExperimentProfile] = useState('Estudiante');
+  const [activeExperiment, setActiveExperiment] = useState<ExperimentSession | null>(null);
+  const [experimentResults, setExperimentResults] = useState<ExperimentSession[]>([]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [experimentModeEnabled, setExperimentModeEnabled] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
   const [assistantSource, setAssistantSource] = useState('Plan preventivo registrado');
   const [notice, setNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setExperimentModeEnabled(new URLSearchParams(window.location.search).get('experiment') === '1');
+  }, []);
 
   const selected = machines.find((machine) => machine.id === selectedId) ?? machines[0];
   const filteredMachines = useMemo(() => {
@@ -169,7 +193,7 @@ export default function Home() {
     [meterReadings, selected.id],
   );
   const selectedMaintenanceRecords = useMemo(
-    () => maintenanceRecords.filter((record) => record.machineId === selected.id),
+    () => sortMaintenanceByExecution(maintenanceRecords.filter((record) => record.machineId === selected.id)),
     [maintenanceRecords, selected.id],
   );
   const selectedDocuments = useMemo(
@@ -234,6 +258,29 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    try {
+      const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
+      const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
+      if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
+      if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+    } catch {
+      setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (activeExperiment) window.localStorage.setItem(EXPERIMENT_ACTIVE_KEY, JSON.stringify(activeExperiment));
+      else window.localStorage.removeItem(EXPERIMENT_ACTIVE_KEY);
+    } catch { /* La prueba continúa en memoria. */ }
+  }, [activeExperiment]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(EXPERIMENT_RESULTS_KEY, JSON.stringify(experimentResults)); }
+    catch { /* La prueba continúa en memoria. */ }
+  }, [experimentResults]);
+
+  useEffect(() => {
     if (!storageReady || storageBlocked) return;
     let message = '';
     let active = true;
@@ -284,7 +331,7 @@ export default function Home() {
     const lifecycle = new AbortController();
 
     const reportError = (error: unknown) => {
-      console.warn('No fue posible registrar una herramienta de Mantis IA.', error);
+      console.warn('No fue posible registrar una herramienta de Mantis.', error);
     };
 
     void Promise.resolve(context.registerTool({
@@ -335,7 +382,7 @@ export default function Home() {
           currentHours: machine.hours + additionalHours,
           addedHours: additionalHours,
           recordedAt: new Date().toISOString(),
-          responsible: 'Registro mediante Mantis IA',
+          responsible: 'Registro mediante Mantis',
           source: 'Actualización solicitada mediante herramienta local',
           note: 'Pendiente de confirmación contra el horómetro físico.',
           dataStatus: 'Pendiente de validación',
@@ -398,14 +445,11 @@ export default function Home() {
 
   function resetDemoScenario() {
     if (!storageReady || storageBlocked) return;
-    try { restoreSnapshot(window.localStorage, data, { machines: initialMachines, cases: [], readings: [], maintenance: [], documents: initialDocuments }); }
+    const scenario = getExperimentScenario(experimentScenarioId);
+    try { restoreSnapshot(window.localStorage, data, scenario.data); }
     catch { setStorageError('No se pudo guardar la copia de seguridad previa. El escenario no se reinició.'); return; }
-    setMachines(initialMachines);
-    setMaintenanceCases([]);
-    setMeterReadings([]);
-    setMaintenanceRecords([]);
-    setDocuments(initialDocuments);
-    setSelectedId('COMP-01');
+    applyData(scenario.data);
+    setSelectedId(scenario.priorityMachineId);
     setFilter('Todas');
     setSearchQuery('');
     setActiveView('overview');
@@ -413,11 +457,37 @@ export default function Home() {
     setCaseWorkspaceOpen(false);
     setReadingDialogOpen(false);
     setMaintenanceDialogOpen(false);
+    if (activeExperiment?.status === 'active') {
+      setExperimentResults((current) => [...current, cancelExperimentSession(activeExperiment)]);
+    }
+    setActiveExperiment(createExperimentSession({
+      participantCode: experimentParticipantCode,
+      scenarioId: experimentScenarioId,
+      phase: experimentPhase,
+      profile: experimentProfile,
+    }));
     setResetDemoOpen(false);
     setResetConfirmation('');
     setMobileNavOpen(false);
-    setNotice('Escenario demostrativo restaurado');
+    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: ${scenario.priorityMachineId} vencido por ${scenario.overdueHours} h`);
     window.setTimeout(() => setNotice(null), 3200);
+  }
+
+  function completeExperiment(session: ExperimentSession) {
+    setExperimentResults((current) => [...current, session]);
+    setActiveExperiment(null);
+    setNotice(`Prueba de ${session.participantCode} completada y guardada.`);
+    window.setTimeout(() => setNotice(null), 3600);
+  }
+
+  function exportExperimentResults() {
+    const sessions = activeExperiment ? [...experimentResults, activeExperiment] : experimentResults;
+    if (sessions.length === 0) {
+      setNotice('Todavía no hay resultados experimentales para exportar.');
+      window.setTimeout(() => setNotice(null), 2600);
+      return;
+    }
+    downloadText(experimentSessionsToCsv(sessions), `mantis-resultados-experimento-${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   function openEditor(mode: 'create' | 'edit') {
@@ -497,13 +567,14 @@ export default function Home() {
 
     return items.map((machine) => {
       const difference = getNextServiceAt(machine) - machine.hours;
+      const preventiveIndex = calculatePreventiveIndex(machine);
       return (
         <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={() => setSelectedId(machine.id)}>
           <span className="machine-identity"><i><Activity /></i><span><strong>{machine.name}</strong><small>{machine.id} · {machine.location}</small></span></span>
           <span><Badge className={`status-badge ${statusStyles[machine.status]}`}>{machine.status}</Badge></span>
           <span className="mono-value">{formatHours(machine.hours)} h</span>
           <span className={difference < 0 ? 'due-critical' : 'due-value'}>{difference < 0 ? `${Math.abs(difference)} h vencidas` : `en ${difference} h`}</span>
-          <span className="condition-cell" aria-label={`Salud del activo demostrativa: ${machine.health} de 100; fórmula pendiente de validación`}><strong>{machine.health}/100</strong><i aria-hidden="true"><b style={{ width: `${machine.health}%` }} /></i></span>
+          <span className="condition-cell" aria-label={`Índice preventivo: ${preventiveIndex} de 100; porcentaje del intervalo todavía disponible`}><strong>{preventiveIndex}/100</strong><i aria-hidden="true"><b style={{ width: `${preventiveIndex}%` }} /></i></span>
           <span className="row-arrow"><ChevronRight /></span>
         </button>
       );
@@ -513,13 +584,14 @@ export default function Home() {
   const selectedNextServiceAt = getNextServiceAt(selected);
   const selectedServiceDelta = selectedNextServiceAt - selected.hours;
   const selectedServiceIsDue = selectedServiceDelta <= 0;
+  const selectedPreventiveIndex = calculatePreventiveIndex(selected);
 
   const machineDetailColumn = (
     <aside className="detail-column">
       <article className={`machine-detail ${selectedServiceIsDue ? 'machine-detail-overdue' : ''}`}>
         <div className="detail-head"><div className="asset-code"><ScanLine /></div><div><p>{selected.id}</p><h3>{selected.name}</h3><span>{selected.manufacturer || selected.model ? `${selected.manufacturer}${selected.manufacturer && selected.model ? ' · ' : ''}${selected.model}` : selected.type}</span></div><button aria-label="Abrir ficha completa" onClick={() => setAssetProfileOpen(true)}><ArrowUpRight /></button></div>
         <div className="detail-signal-grid">
-          <div className="detail-score detail-score-demo"><div className="score-ring" style={{ '--score': `${selected.health}%` } as React.CSSProperties}><span>{selected.health}</span></div><div><p>SALUD DEL ACTIVO · DEMO</p><strong>{selected.health}/100 · No validado</strong><span>Fórmula pendiente; no determina la prioridad.</span></div></div>
+          <div className="detail-score"><div className="score-ring" style={{ '--score': `${selectedPreventiveIndex}%` } as React.CSSProperties}><span>{selectedPreventiveIndex}</span></div><div><p>ÍNDICE PREVENTIVO</p><strong>{selectedPreventiveIndex}/100 · Calculado</strong><span>Porcentaje del intervalo de mantenimiento todavía disponible.</span></div></div>
           <div className={`service-state-banner ${selectedServiceIsDue ? 'overdue' : 'upcoming'}`}>{selectedServiceIsDue ? <AlertTriangle /> : <Clock3 />}<div><span>{selectedServiceDelta < 0 ? 'MANTENIMIENTO VENCIDO' : selectedServiceDelta === 0 ? 'MANTENIMIENTO REQUERIDO' : 'SERVICIO PROGRAMADO'}</span><strong>{selectedServiceDelta < 0 ? `${formatHours(Math.abs(selectedServiceDelta))} h vencidas` : selectedServiceDelta === 0 ? 'Debe realizarse ahora' : `${formatHours(selectedServiceDelta)} h restantes`}</strong><small>{selectedServiceIsDue ? `Venció a las ${formatHours(selectedNextServiceAt)} h` : `Programado a las ${formatHours(selectedNextServiceAt)} h`}</small></div></div>
         </div>
         <div className="detail-stats detail-stats-four"><div><span>HORAS ACTUALES</span><strong>{formatHours(selected.hours)} h</strong></div><div><span>ÚLTIMO SERVICIO</span><strong>{formatHours(selected.lastServiceHours)} h</strong></div><div><span>INTERVALO</span><strong>{formatHours(selected.maintenanceInterval)} h</strong></div><div className={selectedServiceIsDue ? 'service-deadline-expired' : ''}><span>{selectedServiceIsDue ? 'VENCIÓ A LAS' : 'PRÓXIMO SERVICIO'}</span><strong>{formatHours(selectedNextServiceAt)} h</strong></div></div>
@@ -547,7 +619,7 @@ export default function Home() {
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={48} height={48} priority /></div>
-          <div><p>Mantis IA</p><span>Gestión visual de mantenimiento</span></div>
+          <div><p>Mantis</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
         <nav className="primary-nav" aria-label="Navegación principal">
@@ -568,12 +640,16 @@ export default function Home() {
               <span>{label}</span>
             </button>
           ))}
-          <p className="nav-caption nav-caption-secondary">SISTEMA</p>
-          <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
-          {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
-            <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
-          </button>}
-          <button className="nav-item reset-demo-nav" type="button" aria-label="Preparar una nueva prueba experimental" title="Restaurar el escenario inicial antes de cada participante" onClick={() => { setResetConfirmation(''); setResetDemoOpen(true); setMobileNavOpen(false); }}><RotateCcw aria-hidden="true" /><span>Preparar prueba</span></button>
+          {experimentModeEnabled && <details className="system-tools">
+            <summary><Settings aria-hidden="true" /><span>Herramientas</span></summary>
+            <div>
+              <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
+              {AI_FEATURES_ENABLED && <button className="nav-item" onClick={() => setAssistantOpen(true)}>
+                <Bot aria-hidden="true" /><span>Agente IA</span><Sparkles className="nav-spark" aria-hidden="true" />
+              </button>}
+              <button className="nav-item reset-demo-nav" type="button" aria-label="Preparar una nueva prueba experimental" title="Uso exclusivo para restaurar el escenario de una sesión experimental" onClick={() => { setResetConfirmation(''); setResetDemoOpen(true); setMobileNavOpen(false); }}><RotateCcw aria-hidden="true" /><span>Preparar prueba</span></button>
+            </div>
+          </details>}
           <button hidden data-future-feature="settings" className="nav-item"><Settings aria-hidden="true" /><span>Configuración</span></button>
         </nav>
 
@@ -588,7 +664,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div className="mobile-brand" aria-label="Mantis IA"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis IA</span></div>
+            <div className="mobile-brand" aria-label="Mantis"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {viewHeading.breadcrumb}</p><div className="top-title-line"><h1>{viewHeading.title}</h1><span>{viewHeading.description}</span></div></div>
           </div>
           <div className="top-actions">
@@ -604,12 +680,8 @@ export default function Home() {
                 <div className="visual-hero-copy">
                   <Badge className="hero-status"><Clock3 /> PLAN DEL TURNO</Badge>
                   <h2><em>{attentionCount}</em> {attentionCount === 1 ? 'activo requiere' : 'activos requieren'}<br />una decisión <strong>ahora.</strong></h2>
-                  <p>Orden calculado con las horas de uso y los intervalos preventivos registrados. La salud del activo es demostrativa y no modifica la prioridad.</p>
+                  <p>Orden calculado con las horas de uso y los intervalos preventivos registrados. El índice preventivo muestra cuánto intervalo queda disponible.</p>
                   <div className="hero-actions"><Button className="turn-inventory-button" onClick={() => setActiveView('machines')}><Gauge data-icon="inline-start" /> Abrir inventario</Button><Button variant="ghost" className="hero-case-button" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Nuevo caso RCM</Button></div>
-                </div>
-                <div className="decision-basis">
-                  <div className="decision-basis-icon"><ShieldCheck /></div>
-                  <div><span>ORDEN TRAZABLE</span><strong>Horas e intervalo preventivo</strong><small>Sin predicciones ni puntuaciones no validadas.</small></div>
                 </div>
                 <div className="hero-scanline" aria-hidden="true" />
               </section>
@@ -631,7 +703,7 @@ export default function Home() {
                           <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
                         </div>
                       </div>
-                      <div className="health-orbit" style={{ '--health': `${machine.health}%` } as React.CSSProperties} aria-label={`Salud del activo demostrativa: ${machine.health} de 100. No define la prioridad.`}><div className="health-orbit-content"><strong>{machine.health}</strong><span>Salud del activo</span><small className="orbit-status-note">Demo · no define prioridad</small></div><i className="orbit-dot" /></div>
+                      <div className="health-orbit" style={{ '--health': `${calculatePreventiveIndex(machine)}%` } as React.CSSProperties} aria-label={`Índice preventivo: ${calculatePreventiveIndex(machine)} de 100; porcentaje del intervalo todavía disponible.`}><div className="health-orbit-content"><strong>{calculatePreventiveIndex(machine)}</strong><span>Índice preventivo</span><small className="orbit-status-note">Intervalo disponible</small></div><i className="orbit-dot" /></div>
                       <div className="technical-grid" aria-hidden="true" />
                       <div className="priority-image-glow" aria-hidden="true" />
                     </article>
@@ -650,7 +722,7 @@ export default function Home() {
                 </div>
                 <div className="validation-legend">
                   <div className="validation-legend-icon"><ShieldCheck /></div>
-                  <div><strong>Control de validez experimental</strong><span><b>Demostrativo:</b> solo prueba · <b>Pendiente:</b> requiere experimento o revisión experta · <b>Validado:</b> cuenta con fuente y revisión.</span></div>
+                  <div><strong>Control de calidad de los datos</strong><span><b>Demostrativo:</b> solo prueba · <b>Pendiente:</b> requiere fuente o revisión técnica · <b>Validado:</b> cuenta con fuente y revisión.</span></div>
                 </div>
               </section>
 
@@ -676,7 +748,7 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="machine-table" aria-label="Inventario de máquinas">
-                    <div className="machine-row table-head"><span>MÁQUINA</span><span>ESTADO</span><span>HORAS</span><span>PRÓXIMO SERVICIO</span><span>SALUD DEL ACTIVO</span><span /></div>
+                    <div className="machine-row table-head"><span>MÁQUINA</span><span>ESTADO</span><span>HORAS</span><span>PRÓXIMO SERVICIO</span><span>ÍNDICE PREVENTIVO</span><span /></div>
                     {renderMachineRows(filteredMachines)}
                   </div>
                 </article>
@@ -691,26 +763,42 @@ export default function Home() {
 
       {storageError && <div className="storage-error" role="alert"><strong>{storageError}</strong><Button onClick={() => setBackupOpen(true)}>Abrir respaldo</Button></div>}
       {notice && !storageError && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
+      {experimentModeEnabled && activeExperiment && <ExperimentRunner session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
       <BackupDialog key={String(backupOpen)} open={backupOpen} onOpenChange={setBackupOpen} data={data} ready={storageReady} blocked={storageBlocked} onRestore={restoreData} onExportOriginal={exportOriginal} onUndo={() => { const raw = window.localStorage.getItem(RECOVERY_KEY); if (!raw) throw new Error('No hay copia previa a una restauración.'); return parseBackup(raw); }} />
 
       <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
         <AlertDialogContent className="demo-reset-dialog experiment-reset-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>Preparar una nueva prueba</AlertDialogTitle>
-            <AlertDialogDescription>Esta acción deja a todos los participantes frente al mismo escenario. El compresor volverá a 2.547 h, con el último servicio en 2.000 h y el mantenimiento vencido por 47 h. Se eliminarán únicamente los cambios, lecturas, mantenimientos, casos RCM y documentos guardados localmente en este navegador.</AlertDialogDescription>
+            <AlertDialogDescription>Elige el escenario asignado al participante. Mantis cargará sus tres máquinas y dejará en blanco los registros creados durante la prueba anterior.</AlertDialogDescription>
           </AlertDialogHeader>
+          <fieldset className="experiment-scenario-options" aria-label="Escenario de la prueba">
+            {(Object.keys(experimentScenarios) as ExperimentScenarioId[]).map((id) => {
+              const scenario = experimentScenarios[id];
+              const selectedScenario = id === experimentScenarioId;
+              return <button key={id} type="button" aria-pressed={selectedScenario} className={selectedScenario ? 'active' : ''} onClick={() => { setExperimentScenarioId(id); setResetConfirmation(''); }}>
+                <span>{id}</span><p><strong>{scenario.title}</strong><small>{scenario.description}</small></p>
+              </button>;
+            })}
+          </fieldset>
+          <div className="experiment-participant-fields">
+            <label><span>Código del participante</span><select value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value)}><option value="">Seleccionar</option>{EXPERIMENT_PARTICIPANT_CODES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+            <label><span>Fase</span><select value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
+            <label><span>Perfil</span><Input value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
+          </div>
           <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
-            <div><span>01</span><p><strong>Prioridad inicial</strong><small>COMP-01 vencido por 47 h</small></p></div>
+            <div><span>01</span><p><strong>Prioridad inicial</strong><small>{experimentScenarios[experimentScenarioId].priorityMachineId} vencido por {experimentScenarios[experimentScenarioId].overdueHours} h</small></p></div>
             <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
-            <div><span>03</span><p><strong>Fuentes demostrativas</strong><small>Máquinas y documentos vuelven a su versión de prueba</small></p></div>
+            <div><span>03</span><p><strong>Tres máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
           </div>
           <label className="experiment-reset-confirmation" htmlFor="experiment-reset-code">
             <span>Escribe <strong>{EXPERIMENT_RESET_CODE}</strong> para confirmar</span>
             <Input id="experiment-reset-code" autoComplete="off" value={resetConfirmation} onChange={(event) => setResetConfirmation(event.target.value.toUpperCase())} placeholder={EXPERIMENT_RESET_CODE} />
           </label>
           <AlertDialogFooter>
+            <div className="experiment-dialog-actions-secondary">{experimentResults.length > 0 && <Button type="button" variant="outline" onClick={exportExperimentResults}>Exportar {experimentResults.length} prueba{experimentResults.length === 1 ? '' : 's'}</Button>}</div>
             <AlertDialogCancel>Conservar prueba actual</AlertDialogCancel>
-            <AlertDialogAction disabled={resetConfirmation.trim() !== EXPERIMENT_RESET_CODE} onClick={resetDemoScenario}>Restaurar escenario inicial</AlertDialogAction>
+            <AlertDialogAction disabled={resetConfirmation.trim() !== EXPERIMENT_RESET_CODE || experimentParticipantCode.trim().length < 2} onClick={resetDemoScenario}>Preparar prueba {experimentScenarioId}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -780,14 +868,14 @@ export default function Home() {
 
       {AI_FEATURES_ENABLED && <Sheet open={assistantOpen} onOpenChange={setAssistantOpen}>
         <SheetContent className="assistant-sheet sm:max-w-[520px]" showCloseButton>
-          <SheetHeader className="assistant-head"><div className="assistant-avatar"><Bot /></div><div><div className="assistant-title-row"><SheetTitle>Mantis IA</SheetTitle><Badge className="demo-badge">MODO DEMO</Badge></div><SheetDescription>Asistente de mantenimiento con respuestas trazables.</SheetDescription></div></SheetHeader>
+          <SheetHeader className="assistant-head"><div className="assistant-avatar"><Bot /></div><div><div className="assistant-title-row"><SheetTitle>Asistente Mantis</SheetTitle><Badge className="demo-badge">MODO DEMO</Badge></div><SheetDescription>Asistente demostrativo con respuestas trazables.</SheetDescription></div></SheetHeader>
           <div className="assistant-context"><span>CONTEXTO ACTIVO</span><div><Activity /><strong>{selected.name}</strong><small>{selected.id} · {formatHours(selected.hours)} h</small></div></div>
           <div className="assistant-thread">
             <div className="assistant-welcome"><Sparkles /><h3>¿Qué necesitas entender?</h3><p>Puedo explicar alertas, resumir historiales y guiar registros usando los datos disponibles.</p></div>
             {!assistantReply && <div className="suggestion-grid"><button onClick={() => setPrompt('¿Por qué esta máquina requiere atención?')}>¿Por qué requiere atención?</button><button onClick={() => setPrompt('¿Qué debo inspeccionar primero?')}>¿Qué inspecciono primero?</button><button onClick={() => setPrompt('Resume el historial reciente')}>Resumir historial</button></div>}
             {assistantReply && <div className="assistant-response"><div className="response-icon"><Bot /></div><div><p>{assistantReply}</p><div className="source-chip"><FileText /> Fuente: {assistantSource} · {selected.id}</div><div className="assistant-response-actions"><Button onClick={() => { setAssistantOpen(false); setMaintenanceDialogOpen(true); }}><Wrench data-icon="inline-start" /> Registrar servicio</Button><Button variant="outline" onClick={() => { setAssistantOpen(false); setCaseWorkspaceOpen(true); }}><ClipboardCheck data-icon="inline-start" /> Abrir caso RCM</Button></div></div></div>}
           </div>
-          <form className="assistant-composer" onSubmit={askAssistant}><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Pregúntale sobre esta máquina..." aria-label="Pregunta para Mantis IA" /><div><span><ShieldCheck /> Las acciones requieren confirmación</span><Button type="submit" size="icon" aria-label="Enviar pregunta"><Send /></Button></div></form>
+          <form className="assistant-composer" onSubmit={askAssistant}><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Pregunta sobre esta máquina..." aria-label="Pregunta para el asistente demostrativo" /><div><span><ShieldCheck /> Las acciones requieren confirmación</span><Button type="submit" size="icon" aria-label="Enviar pregunta"><Send /></Button></div></form>
         </SheetContent>
       </Sheet>}
     </main>

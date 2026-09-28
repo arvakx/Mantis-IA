@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Mantis - Tarjetas del experimento</title>
+<style>
+body{font:18px/1.55 Arial,sans-serif;color:#14243e;background:#eef2f8;margin:0}main{max-width:800px;margin:30px auto;padding:24px}header{margin-bottom:24px}h1{font-size:28px}h2{color:#087d78}article{background:white;border:1px solid #cbd5e1;border-radius:16px;padding:30px;margin:24px 0}label{font-weight:bold}select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #8b9cb5}button{background:#6546e8;color:white;margin:6px 0;cursor:pointer}p{margin:12px 0}aside{font-size:15px}.card{display:none}.card.active{display:block}@media print{header,nav,aside{display:none}body{background:white}.card{display:block;break-after:page;border:0;margin:0}.card:last-child{break-after:auto}main{margin:0;padding:0}}
+</style><main>
+<header><h1>Tarjetas para el participante</h1><p>Usa estas mismas instrucciones en Office y en Mantis. Muestra una sola tarjeta por vez. Los datos son sintéticos.</p><label for="scenario">Escenario asignado: </label><select id="scenario"><option>A</option><option>B</option></select></header>
+<nav><button data-step="1">Mostrar tarea 1</button> <button data-step="2">Mostrar tarea 2</button> <button data-step="3">Mostrar tarea 3</button></nav>
+<article class="card active" id="step1"><h2>Tarea 1 · Consultar</h2><p>Identifica la máquina con mantenimiento vencido y explica cuántas horas lleva de retraso.</p><p>Di “terminé” cuando tengas tu respuesta.</p></article>
+<article class="card" id="step2"><h2>Tarea 2 · Registrar</h2><p>Registra este servicio ya realizado, reinicia su ciclo preventivo y conserva el horómetro actual. Guarda el registro y di “terminé”.</p><p><b>Orden sintética:</b> <span id="order">OT-A-001</span><br><b>Activo:</b> <span id="asset">COMP-01 · Compresor principal</span><br><b>Fecha de ejecución:</b> 22/09/2026, 09:00 a. m.<br><b>Horas de ejecución:</b> <span id="hours">2.500</span> h<br><b>Técnico:</b> Alex Prueba<br><b>Tipo:</b> Preventivo<br><b>Tarea:</b> Cambio de aceite y revisión de filtro<br><b>Trabajo realizado:</b> Aceite sustituido y filtro revisado.<br><b>Insumo:</b> Aceite de prueba.<br><b>Reinicia plan:</b> Sí.<br><b>Observaciones:</b> Sin observaciones adicionales.<br><b>Estado de los datos:</b> Demostrativo.</p></article>
+<article class="card" id="step3"><h2>Tarea 3 · Recuperar</h2><p>Consulta el registro guardado y dime las horas de ejecución, el técnico y la fuente del servicio.</p><p>Di “terminé” cuando hayas encontrado los tres datos.</p></article>
+<aside>Control del moderador: inicia el cronómetro al mostrar cada tarjeta. No permitas anticipar ni volver a la orden durante la tarea 3. Si imprimes, entrega cada página por separado y recoge la orden antes de la última tarea. Este archivo no registra tiempos ni resultados.</aside>
+<script>
+const selector=document.getElementById('scenario');
+function show(n){document.querySelectorAll('.card').forEach(c=>c.classList.toggle('active',c.id==='step'+n));}
+document.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.step)));
+selector.addEventListener('change',()=>{const a=selector.value==='A';document.getElementById('order').textContent=a?'OT-A-001':'OT-B-001';document.getElementById('asset').textContent=a?'COMP-01 · Compresor principal':'COMP-02 · Compresor auxiliar';document.getElementById('hours').textContent=a?'2.500':'1.800';show(1);});
+</script></main></html>

@@ -111,12 +111,12 @@ export function validateData(value: unknown): MantisData {
   return result;
 }
 export function serializeBackup(data: MantisData) {
-  return JSON.stringify({ application: 'Mantis IA', version: 1, exportedAt: new Date().toISOString(), data: validateData(data) }, null, 2);
+  return JSON.stringify({ application: 'Mantis', version: 1, exportedAt: new Date().toISOString(), data: validateData(data) }, null, 2);
 }
 export function parseBackup(text: string): MantisData {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw new Error('El respaldo supera 10 MB.');
   const envelope = object(JSON.parse(text));
-  if (envelope.application !== 'Mantis IA' || envelope.version !== 1) throw new Error('No es un respaldo compatible de Mantis IA (versión 1).');
+  if (!['Mantis', 'Mantis IA'].includes(String(envelope.application)) || envelope.version !== 1) throw new Error('No es un respaldo compatible de Mantis (versión 1).');
   date(envelope.exportedAt);
   return validateData(envelope.data);
 }

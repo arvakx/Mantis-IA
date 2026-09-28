@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateMachineStatus, getNextServiceAt, getServiceProgress, initialMachines } from '../lib/machines';
+import { calculateMachineStatus, calculatePreventiveIndex, getNextServiceAt, getServiceProgress, initialMachines } from '../lib/machines';
 import { initialDocuments, migrateStoredDocument } from '../lib/documents';
 
 void test('escenario inicial: compresor vencido por 47 horas', () => {
@@ -39,6 +39,13 @@ void test('progreso preventivo acotado entre 0 y 100', () => {
   assert.equal(getServiceProgress({ hours: 1900, lastServiceHours: 2000, maintenanceInterval: 500 }), 0);
   assert.equal(getServiceProgress({ hours: 2250, lastServiceHours: 2000, maintenanceInterval: 500 }), 50);
   assert.equal(getServiceProgress(initialMachines[0]), 100);
+});
+
+void test('índice preventivo representa el porcentaje real de intervalo disponible', () => {
+  assert.equal(calculatePreventiveIndex({ hours: 2000, lastServiceHours: 2000, maintenanceInterval: 500 }), 100);
+  assert.equal(calculatePreventiveIndex({ hours: 2250, lastServiceHours: 2000, maintenanceInterval: 500 }), 50);
+  assert.equal(calculatePreventiveIndex({ hours: 2500, lastServiceHours: 2000, maintenanceInterval: 500 }), 0);
+  assert.equal(calculatePreventiveIndex({ hours: 2547, lastServiceHours: 2000, maintenanceInterval: 500 }), 0);
 });
 
 void test('estados de fábrica coinciden con cálculo preventivo', () => {

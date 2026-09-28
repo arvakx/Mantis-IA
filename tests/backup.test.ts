@@ -14,7 +14,7 @@ void test('respaldo completo hace ida y vuelta sin cambiar semillas', () => {
   assert.deepEqual(parseBackup(serializeBackup(data)), data);
 });
 void test('rechaza archivo ajeno, JSON roto y versión desconocida', () => {
-  for (const text of ['{', '{}', JSON.stringify({ application: 'Mantis IA', version: 2 })]) assert.throws(() => parseBackup(text));
+  for (const text of ['{', '{}', JSON.stringify({ application: 'Otra aplicación', version: 1 }), JSON.stringify({ application: 'Mantis', version: 2 })]) assert.throws(() => parseBackup(text));
 });
 void test('rechaza colecciones faltantes, vacías e identificadores duplicados', () => {
   const data = fixture(); data.machines = [];

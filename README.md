@@ -1,8 +1,8 @@
-# Mantis IA
+# Mantis
 
 Sistema inteligente de apoyo al mantenimiento preventivo de maquinaria mediante inteligencia artificial.
 
-Mantis IA busca centralizar la información de las máquinas, automatizar la planificación de mantenimientos y ayudar a interpretar historiales, síntomas y documentación técnica. Su propósito es facilitar la identificación temprana de riesgos y la toma de decisiones trazables, sin reemplazar al personal técnico ni afirmar predicciones que no hayan sido validadas.
+Mantis busca centralizar la información de las máquinas, automatizar la planificación de mantenimientos y facilitar la interpretación de historiales y documentación técnica. Su propósito es agilizar la identificación de prioridades y la toma de decisiones trazables, sin reemplazar al personal técnico ni afirmar predicciones que no hayan sido validadas.
 
 ## Objetivo del proyecto
 
@@ -50,7 +50,7 @@ La versión actual incluye:
 - Historial de mantenimiento por activo y actividad reciente ordenada cronológicamente a partir de registros reales del prototipo.
 - Casos de mantenimiento guiados por la cadena RCM: función, falla funcional, modo, causa, efecto, consecuencia, política, intervalo y fuente.
 - Puerta de calidad que separa completitud documental, preparación para revisión y validación por un experto identificado.
-- Panel demostrativo del agente Mantis IA con respuestas distintas para alertas, inspección e historial, construidas desde la máquina seleccionada.
+- Panel demostrativo de asistencia con respuestas distintas para alertas, inspección e historial, construidas desde la máquina seleccionada y oculto hasta que pueda validarse.
 - Acciones reales desde el agente para registrar un servicio o abrir un caso RCM; se eliminó la simulación de tareas guardadas.
 - Atajo `Ctrl + K` para abrir y enfocar la búsqueda del inventario, navegación móvil con cierre seguro y controles inactivos fuera de la vista hasta que tengan una función real.
 - Reinicio protegido del escenario demostrativo para repetir la exposición desde un estado conocido sin borrar datos accidentalmente.

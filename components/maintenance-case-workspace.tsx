@@ -186,7 +186,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
     <dialog className="case-workspace" open aria-labelledby="case-workspace-title">
       <header className="case-topbar">
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Volver al tablero"><ArrowLeft /></Button>
-        <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis IA</strong><small>Espacio de decisión RCM</small></div></div>
+        <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis</strong><small>Espacio de decisión RCM</small></div></div>
         <div className="case-top-title"><span>ANÁLISIS RCM</span><strong>{initialCase ? 'Continuar caso de mantenimiento' : 'Nuevo caso de mantenimiento'}</strong></div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar caso"><X /></Button>
       </header>
@@ -207,7 +207,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
               <label className="form-field" htmlFor="case-title"><span><ClipboardCheck /> Nombre del caso</span><Input id="case-title" value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="Ej. Pérdida de presión durante la práctica" /></label>
               <label className="form-field case-full" htmlFor="case-observation"><span><BookOpenCheck /> Observación inicial</span><Textarea id="case-observation" value={form.observation} onChange={(event) => update('observation', event.target.value)} placeholder="¿Qué vio, escuchó o midió el operador? Escribe hechos, no conclusiones." /></label>
             </div>
-            <div className="function-snapshot"><div><span>FUNCIÓN REGISTRADA</span><strong>{machine?.function}</strong></div><div><span>DESEMPEÑO ESPERADO</span><strong className={!machine?.performanceStandard ? 'snapshot-pending' : undefined}>{machine?.performanceStandard || 'Sin validar en el experimento'}</strong></div><Badge>{machine?.dataStatus}</Badge></div>
+            <div className="function-snapshot"><div><span>FUNCIÓN REGISTRADA</span><strong>{machine?.function}</strong></div><div><span>DESEMPEÑO ESPERADO</span><strong className={!machine?.performanceStandard ? 'snapshot-pending' : undefined}>{machine?.performanceStandard || 'Pendiente de validación técnica'}</strong></div><Badge>{machine?.dataStatus}</Badge></div>
           </section>
 
           <section className="case-section">

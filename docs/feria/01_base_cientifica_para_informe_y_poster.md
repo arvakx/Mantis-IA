@@ -36,7 +36,7 @@ Evaluar si un prototipo digital de gestión de mantenimiento mejora el tiempo, l
 
 ## Alcance
 
-El estudio evalúa la utilidad del prototipo para organizar y consultar información de mantenimiento. No evalúa todavía la confiabilidad física de las máquinas, la predicción de fallas ni una implementación institucional en todos los laboratorios. El indicador de salud del activo permanece identificado como demostrativo y no interviene en la prioridad.
+El estudio evalúa la utilidad del prototipo para organizar y consultar información de mantenimiento. No evalúa todavía la confiabilidad física de las máquinas, la predicción de fallas ni una implementación institucional en todos los laboratorios. El índice preventivo se calcula como el porcentaje del intervalo de mantenimiento todavía disponible; no representa un diagnóstico físico.
 
 ## Implementación desarrollada
 
@@ -82,4 +82,3 @@ Se necesitan al menos dos libros o artículos científicos para la introducción
 ## ODS por justificar
 
 El ODS 9 puede considerarse como vínculo principal por la digitalización de procesos e innovación aplicada a infraestructura académica. El ODS 12 solo debe incluirse si los resultados o fuentes permiten justificar una mejor gestión de recursos o vida útil de activos. No afirmar un impacto ambiental medido si el estudio no lo evaluó.
-

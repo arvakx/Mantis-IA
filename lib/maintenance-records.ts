@@ -23,6 +23,14 @@ export type MaintenanceRecord = MaintenanceSnapshot & {
   correctionHistory?: (CorrectionReason & { at: string; before: MaintenanceSnapshot; after: MaintenanceSnapshot })[];
 };
 
+export function sortMaintenanceByExecution(records: readonly MaintenanceRecord[]): MaintenanceRecord[] {
+  const timestamp = (record: MaintenanceRecord) => {
+    const value = Date.parse(record.performedAt);
+    return Number.isFinite(value) ? value : -Infinity;
+  };
+  return [...records].sort((a, b) => timestamp(b) - timestamp(a));
+}
+
 export function correctMaintenanceRecord(previous: MaintenanceRecord, next: MaintenanceRecord, correction: CorrectionReason): MaintenanceRecord {
   if (previous.id !== next.id || previous.machineId !== next.machineId) throw new Error('La corrección debe pertenecer al mismo mantenimiento.');
   if (!correction.responsible.trim() || !correction.reason.trim()) throw new Error('Indica quién corrige y el motivo.');
