@@ -31,7 +31,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { formatHours, getNextServiceAt, getServiceProgress, type Machine, statusStyles } from '@/lib/machines';
+import { calculatePreventiveIndex, formatHours, getNextServiceAt, getServiceProgress, type Machine, statusStyles } from '@/lib/machines';
 import { formatMaintenanceDate, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
 import { type AssetDocument } from '@/lib/documents';
@@ -80,6 +80,7 @@ export function MachineProfileSheet({
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const nextServiceAt = getNextServiceAt(machine);
   const serviceDelta = nextServiceAt - machine.hours;
+  const preventiveIndex = calculatePreventiveIndex(machine);
   const progress = getServiceProgress(machine);
   const profileEvidenceState = machine.dataStatus === 'Validado'
     ? 'ready'
@@ -133,14 +134,14 @@ export function MachineProfileSheet({
           {section === 'Resumen' && <>
           <section className="asset-hero-card">
             <div className="asset-condition">
-              <div className="asset-condition-ring" style={{ '--score': `${machine.health}%` } as React.CSSProperties}>
-                <strong>{machine.health}</strong>
+              <div className="asset-condition-ring" style={{ '--score': `${preventiveIndex}%` } as React.CSSProperties}>
+                <strong>{preventiveIndex}</strong>
                 <span>/ 100</span>
               </div>
               <div>
-                <span>INDICADOR VISUAL · DEMO</span>
-                <strong>{machine.health}/100 · No validado</strong>
-                <small>La fórmula sigue pendiente de datos reales; no es un diagnóstico ni define la prioridad.</small>
+                <span>ÍNDICE PREVENTIVO</span>
+                <strong>{preventiveIndex}/100 · Calculado</strong>
+                <small>Porcentaje del intervalo preventivo todavía disponible. No diagnostica la condición física.</small>
               </div>
             </div>
             <div className="asset-function">
@@ -163,7 +164,7 @@ export function MachineProfileSheet({
             <div className={`identity-validation-state ${technicalIdentityComplete ? 'complete' : 'pending'}`}>
               <ShieldCheck />
               <div><strong>{technicalIdentityComplete ? 'Identidad técnica registrada' : 'Identidad pendiente de validación'}</strong><span>{technicalIdentityComplete ? 'Fabricante y modelo están documentados; su confiabilidad depende del estado y la fuente del activo.' : 'Verifica fabricante y modelo directamente en la placa, el manual técnico o con el responsable del laboratorio.'}</span></div>
-              <Badge variant="outline">{technicalIdentityComplete ? machine.dataStatus.toUpperCase() : 'VALIDAR'}</Badge>
+              <Badge variant="outline">{technicalIdentityComplete ? machine.dataStatus.toUpperCase() : 'POR VERIFICAR'}</Badge>
             </div>
           </section>
 
@@ -183,7 +184,7 @@ export function MachineProfileSheet({
             <div className="asset-standard">
               <ShieldCheck />
               <div><span>ESTÁNDAR DE DESEMPEÑO</span><strong className={!machine.performanceStandard ? 'pending-value' : undefined}>{machine.performanceStandard || 'Sin dato registrado'}</strong></div>
-              <Badge variant="outline">{machine.performanceStandard && machine.dataStatus === 'Validado' ? 'VALIDADO' : 'VALIDAR EN EXPERIMENTO'}</Badge>
+              <Badge variant="outline">{machine.performanceStandard && machine.dataStatus === 'Validado' ? 'VALIDADO' : 'VALIDACIÓN TÉCNICA'}</Badge>
             </div>
           </section>
 

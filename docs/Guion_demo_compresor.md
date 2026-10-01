@@ -60,4 +60,4 @@ Mantén el caso como **demostrativo** mientras no exista una fuente real validad
 
 ## Resultado que debe explicar el video
 
-Mantis centraliza el activo, calcula la prioridad a partir de datos trazables, documenta quién realizó la intervención y conserva su evidencia. No predice fallas ni presenta la salud demostrativa como diagnóstico. El beneficio que se evaluará en la feria es la reducción del tiempo y de los errores frente al registro convencional en documentos de Office.
+Mantis centraliza el activo, calcula la prioridad a partir de datos trazables, documenta quién realizó la intervención y conserva su evidencia. El índice preventivo indica cuánto intervalo queda disponible, pero no diagnostica la condición física ni predice fallas. El beneficio evaluado en la feria es la reducción del tiempo y de los errores frente al registro convencional en documentos de Office.
