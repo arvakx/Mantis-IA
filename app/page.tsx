@@ -35,6 +35,7 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
 import {
+  ATTENTION_THRESHOLD,
   calculateMachineStatus,
   calculatePreventiveIndex,
   formatHours,
@@ -48,6 +49,7 @@ import {
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
 import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, sortMaintenanceByExecution, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
+import { estimateDailyUsage, forecastNextService } from '@/lib/usage-forecast';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 import { experimentScenarios, getExperimentScenario, type ExperimentScenarioId } from '@/lib/experiment-scenarios';
 import {
@@ -585,6 +587,8 @@ export default function Home() {
   const selectedServiceDelta = selectedNextServiceAt - selected.hours;
   const selectedServiceIsDue = selectedServiceDelta <= 0;
   const selectedPreventiveIndex = calculatePreventiveIndex(selected);
+  const selectedForecast = forecastNextService(selectedServiceDelta, estimateDailyUsage(selected, selectedReadings));
+  const attentionHours = Math.round(selected.maintenanceInterval * ATTENTION_THRESHOLD);
 
   const machineDetailColumn = (
     <aside className="detail-column">
@@ -596,6 +600,11 @@ export default function Home() {
         </div>
         <div className="detail-stats detail-stats-four"><div><span>HORAS ACTUALES</span><strong>{formatHours(selected.hours)} h</strong></div><div><span>ÚLTIMO SERVICIO</span><strong>{formatHours(selected.lastServiceHours)} h</strong></div><div><span>INTERVALO</span><strong>{formatHours(selected.maintenanceInterval)} h</strong></div><div className={selectedServiceIsDue ? 'service-deadline-expired' : ''}><span>{selectedServiceIsDue ? 'VENCIÓ A LAS' : 'PRÓXIMO SERVICIO'}</span><strong>{formatHours(selectedNextServiceAt)} h</strong></div></div>
         <div className="next-task"><div className="task-heading"><span>{selectedServiceIsDue ? 'TAREA PENDIENTE' : 'PRÓXIMA TAREA'}</span><Badge variant="outline">Preventivo</Badge></div><strong>{selected.nextTask}</strong><p>{selectedServiceDelta < 0 ? `Debió ejecutarse a las ${formatHours(selectedNextServiceAt)} h y acumula ${formatHours(Math.abs(selectedServiceDelta))} h de retraso.` : selectedServiceDelta === 0 ? `Debe ejecutarse ahora, al alcanzar las ${formatHours(selectedNextServiceAt)} h.` : `Programada para las ${formatHours(selectedNextServiceAt)} h. Último servicio: ${selected.lastService}.`}</p><div className="task-progress"><span style={{ width: `${getServiceProgress(selected)}%` }} /></div></div>
+        <details className="math-strip">
+          <summary><span>{selectedForecast.kind === 'date' ? `Fecha estimada ≈ ${new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(selectedForecast.date)}` : selectedForecast.kind === 'due' ? 'Servicio vencido' : 'Fecha estimada: sin datos'}</span><em>¿Cómo se calcula?</em></summary>
+          <div><b>Índice</b> = (próximo servicio − horas actuales) ÷ intervalo × 100<p className="math-values">({formatHours(selectedNextServiceAt)} − {formatHours(selected.hours)}) ÷ {formatHours(selected.maintenanceInterval)} × 100 = <b>{selectedPreventiveIndex}</b>{selectedServiceDelta < 0 ? ' (mínimo 0)' : ''}</p><small>«Atención próxima» cuando quedan ≤ {Math.round(ATTENTION_THRESHOLD * 100)} % del intervalo ({formatHours(attentionHours)} h en esta máquina).</small></div>
+          <div><b>Fecha estimada</b> = hoy + horas restantes ÷ ritmo de uso{selectedForecast.kind === 'due' ? <small>El intervalo ya se cumplió: la intervención debe programarse ahora.</small> : selectedForecast.kind === 'unknown' ? <small>Sin datos suficientes. Registra dos lecturas en días distintos.</small> : <small>{formatHours(selectedServiceDelta)} h ÷ {selectedForecast.rate.hoursPerDay.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h/día ≈ {Math.max(1, Math.round(selectedForecast.days))} días, según {selectedForecast.rate.basis === 'lecturas' ? 'las lecturas registradas' : 'las horas desde el último servicio'}. Proyección lineal: supone uso constante.</small>}</div>
+        </details>
         <div className="detail-actions detail-actions-four"><Button onClick={() => setReadingDialogOpen(true)}><Plus data-icon="inline-start" /> Lectura</Button><Button className="maintenance-record-action" onClick={() => setMaintenanceDialogOpen(true)}><Wrench data-icon="inline-start" /> Servicio</Button><Button variant="outline" onClick={() => openEditor('edit')}><Pencil data-icon="inline-start" /> Editar</Button><Button variant="outline" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Caso RCM</Button></div>
       </article>
       <article className="activity-card">
@@ -728,7 +737,7 @@ export default function Home() {
 
               <section className="metric-grid inventory-metrics" aria-label="Resumen y filtros del inventario">
                 <button className="metric-card metric-violet" aria-pressed={filter === 'Todas'} onClick={() => setFilter('Todas')}><div className="metric-icon neutral"><Gauge /></div><div className="metric-copy"><p>Máquinas registradas</p><strong>{machines.length}</strong><span>mostrar inventario total</span></div><div className="mini-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
-                <button className="metric-card metric-amber" aria-pressed={filter === 'Atención próxima'} onClick={() => setFilter('Atención próxima')}><div className="metric-icon warning"><Clock3 /></div><div className="metric-copy"><p>Atención próxima</p><strong>{warningCount}</strong><span>filtrar por horas de uso</span></div><div className="mini-trend" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
+                <button className="metric-card metric-amber" aria-pressed={filter === 'Atención próxima'} onClick={() => setFilter('Atención próxima')}><div className="metric-icon warning"><Clock3 /></div><div className="metric-copy"><p>Atención próxima</p><strong>{warningCount}</strong><span>quedan ≤ {Math.round(ATTENTION_THRESHOLD * 100)} % del intervalo</span></div><div className="mini-trend" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
                 <button className="metric-card metric-coral critical-card" aria-pressed={filter === 'Vencida'} onClick={() => setFilter('Vencida')}><div className="metric-icon critical"><AlertTriangle /></div><div className="metric-copy"><p>Mantenimiento vencido</p><strong>{overdueCount}</strong><span>mostrar activos prioritarios</span></div><div className="mini-bars coral" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
                 <button className="metric-card metric-mint" aria-pressed={filter === 'Validados'} onClick={() => setFilter('Validados')}><div className="metric-icon success"><ShieldCheck /></div><div className="metric-copy"><p>Activos validados</p><strong>{validatedCount}/{machines.length}</strong><span>filtrar con fuente y revisión</span></div><div className="metric-mini-ring" style={{ '--validation-progress': `${validatedPercent}%` } as React.CSSProperties}><span>{validatedPercent}%</span></div><ArrowUpRight className="metric-arrow" /></button>
               </section>

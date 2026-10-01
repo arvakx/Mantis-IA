@@ -244,7 +244,7 @@ export function MachineProfileSheet({
           </section>
           <section className="asset-section">
             <div className="asset-section-title">
-              <div><span>05</span><h3>Historial del horómetro</h3></div>
+              <div><span>01</span><h3>Historial del horómetro</h3></div>
               <p>Cada cambio conserva quién lo registró, cuándo y con qué fuente.</p>
             </div>
             {readings.length > 0 ? (
@@ -272,7 +272,7 @@ export function MachineProfileSheet({
 
           {section === 'Resumen' && <section className="asset-section">
             <div className="asset-section-title">
-              <div><span>06</span><h3>Calidad de la evidencia</h3></div>
+              <div><span>04</span><h3>Calidad de la evidencia</h3></div>
               <p>Mantis muestra qué información es confiable y qué falta validar.</p>
             </div>
             <div className="evidence-list">
@@ -300,7 +300,7 @@ export function MachineProfileSheet({
 
           {section === 'Documentos' && <section className="asset-section asset-documents-section">
             <div className="asset-section-title">
-              <div><span>07</span><h3>Documentación vinculada</h3></div>
+              <div><span>01</span><h3>Documentación vinculada</h3></div>
               <p>Manuales, órdenes y evidencias que respaldan la información del activo.</p>
             </div>
             <div className="asset-document-summary"><FolderOpen /><div><strong>{documents.length} documento{documents.length === 1 ? '' : 's'} en el expediente</strong><span>{documents.length > 0 ? documents.slice(0, 2).map((document) => document.title).join(' · ') : 'Todavía no existe evidencia documental asociada.'}</span></div><Button variant="outline" onClick={onOpenDocuments}>Abrir expediente</Button></div>
