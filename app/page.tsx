@@ -156,16 +156,12 @@ export default function Home() {
   const [activeExperiment, setActiveExperiment] = useState<ExperimentSession | null>(null);
   const [experimentResults, setExperimentResults] = useState<ExperimentSession[]>([]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [experimentModeEnabled, setExperimentModeEnabled] = useState(false);
+  const experimentModeEnabled = true;
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
   const [assistantSource, setAssistantSource] = useState('Plan preventivo registrado');
   const [notice, setNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setExperimentModeEnabled(new URLSearchParams(window.location.search).get('experiment') === '1');
-  }, []);
 
   const selected = machines.find((machine) => machine.id === selectedId) ?? machines[0];
   const filteredMachines = useMemo(() => {
@@ -661,7 +657,7 @@ export default function Home() {
               <span>{label}</span>
             </button>
           ))}
-          {experimentModeEnabled && <details className="system-tools">
+          {experimentModeEnabled && <details className="system-tools" open>
             <summary><Settings aria-hidden="true" /><span>Herramientas</span></summary>
             <div>
               <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
