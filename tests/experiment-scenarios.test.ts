@@ -11,7 +11,8 @@ for (const expected of [
     const scenario = getExperimentScenario(expected.id);
     const priority = scenario.data.machines.find((machine) => machine.id === expected.machine);
     assert.ok(priority);
-    assert.equal(scenario.data.machines.length, 3);
+    assert.equal(scenario.data.machines.length, 12);
+    assert.equal(scenario.data.machines.filter((machine) => machine.status === 'Vencida').length, 1);
     assert.deepEqual([scenario.data.cases, scenario.data.readings, scenario.data.maintenance, scenario.data.documents], [[], [], [], []]);
     assert.equal(priority.hours, expected.hours);
     assert.equal(priority.lastServiceHours, expected.last);
@@ -24,5 +25,5 @@ for (const expected of [
 void test('cada preparación entrega una copia independiente', () => {
   const first = getExperimentScenario('A');
   first.data.machines[0].hours = 1;
-  assert.equal(getExperimentScenario('A').data.machines[0].hours, 2547);
+  assert.equal(getExperimentScenario('A').data.machines[0].hours, 860);
 });

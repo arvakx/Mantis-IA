@@ -451,7 +451,7 @@ export default function Home() {
     try { restoreSnapshot(window.localStorage, data, scenario.data); }
     catch { setStorageError('No se pudo guardar la copia de seguridad previa. El escenario no se reinició.'); return; }
     applyData(scenario.data);
-    setSelectedId(scenario.priorityMachineId);
+    setSelectedId(scenario.data.machines[0]?.id ?? scenario.priorityMachineId);
     setFilter('Todas');
     setSearchQuery('');
     setActiveView('overview');
@@ -471,7 +471,7 @@ export default function Home() {
     setResetDemoOpen(false);
     setResetConfirmation('');
     setMobileNavOpen(false);
-    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: ${scenario.priorityMachineId} vencido por ${scenario.overdueHours} h`);
+    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: inventario limpio con ${scenario.data.machines.length} máquinas`);
     window.setTimeout(() => setNotice(null), 3200);
   }
 
@@ -571,7 +571,7 @@ export default function Home() {
       const difference = getNextServiceAt(machine) - machine.hours;
       const preventiveIndex = calculatePreventiveIndex(machine);
       return (
-        <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={() => setSelectedId(machine.id)}>
+        <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={(event) => selectMachineRow(machine.id, event.currentTarget)}>
           <span className="machine-identity"><i><Activity /></i><span><strong>{machine.name}</strong><small>{machine.id} · {machine.location}</small></span></span>
           <span><Badge className={`status-badge ${statusStyles[machine.status]}`}>{machine.status}</Badge></span>
           <span className="mono-value">{formatHours(machine.hours)} h</span>
@@ -580,6 +580,18 @@ export default function Home() {
           <span className="row-arrow"><ChevronRight /></span>
         </button>
       );
+    });
+  }
+
+  function selectMachineRow(machineId: string, row: HTMLElement) {
+    setSelectedId(machineId);
+    // En pantallas angostas el detalle queda debajo de la lista: llevar la vista hasta él.
+    window.requestAnimationFrame(() => {
+      const list = row.closest('.inventory-panel');
+      const detail = document.querySelector('.detail-column');
+      if (!list || !detail) return;
+      const stacked = detail.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1;
+      if (stacked) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
@@ -779,7 +791,7 @@ export default function Home() {
         <AlertDialogContent className="demo-reset-dialog experiment-reset-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>Preparar una nueva prueba</AlertDialogTitle>
-            <AlertDialogDescription>Elige el escenario asignado al participante. Mantis cargará sus tres máquinas y dejará en blanco los registros creados durante la prueba anterior.</AlertDialogDescription>
+            <AlertDialogDescription>Elige el escenario asignado al participante. Mantis cargará doce máquinas y dejará en blanco los registros creados durante la prueba anterior.</AlertDialogDescription>
           </AlertDialogHeader>
           <fieldset className="experiment-scenario-options" aria-label="Escenario de la prueba">
             {(Object.keys(experimentScenarios) as ExperimentScenarioId[]).map((id) => {
@@ -798,7 +810,7 @@ export default function Home() {
           <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
             <div><span>01</span><p><strong>Prioridad inicial</strong><small>{experimentScenarios[experimentScenarioId].priorityMachineId} vencido por {experimentScenarios[experimentScenarioId].overdueHours} h</small></p></div>
             <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
-            <div><span>03</span><p><strong>Tres máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
+            <div><span>03</span><p><strong>Doce máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
           </div>
           <label className="experiment-reset-confirmation" htmlFor="experiment-reset-code">
             <span>Escribe <strong>{EXPERIMENT_RESET_CODE}</strong> para confirmar</span>
