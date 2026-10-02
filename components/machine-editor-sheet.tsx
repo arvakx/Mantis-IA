@@ -208,9 +208,12 @@ export function MachineEditorSheet({
 
     const status = calculateMachineStatus(hours, lastServiceHours, maintenanceInterval);
     const previousHealth = mode === 'edit' && machine ? machine.health : 88;
-    const lastService = form.lastService
-      ? formatMaintenanceDay(new Date(`${form.lastService}T12:00:00`).toISOString())
-      : 'Sin servicio registrado';
+    const storedServiceDateIsUnreadable = mode === 'edit' && machine && !parseSpanishDate(machine.lastService);
+    const lastService = storedServiceDateIsUnreadable
+      ? machine.lastService
+      : form.lastService
+        ? formatMaintenanceDay(new Date(`${form.lastService}T12:00:00`).toISOString())
+        : 'Sin servicio registrado';
 
     onSave({
       id,
@@ -284,7 +287,7 @@ export function MachineEditorSheet({
               <div className="form-section-head"><span>03</span><div><h3>Plan y evidencia</h3><p>Qué se hará y de dónde proviene la información.</p></div></div>
               <div className="form-grid">
                 <label className="form-field form-span-two" htmlFor="asset-task"><span><Wrench /> Próxima tarea preventiva <em className="required-mark" aria-hidden="true">*</em></span><Input id="asset-task" value={form.nextTask} onChange={(event) => update('nextTask', event.target.value)} placeholder="Ej. Revisar lubricación y alineación" /></label>
-                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Fecha del último servicio</span><Input id="asset-last-service" type="date" value={form.lastService} onChange={(event) => update('lastService', event.target.value)} /><small>Los datos antiguos se convierten automáticamente al formato de fecha.</small></label>
+                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Fecha del último servicio</span><Input id="asset-last-service" disabled={mode === 'edit'} title={mode === 'edit' ? 'Registra el mantenimiento desde Servicio.' : undefined} type="date" value={form.lastService} onChange={(event) => update('lastService', event.target.value)} /><small>{mode === 'edit' ? 'Se actualiza al registrar un Servicio.' : 'Los datos antiguos se convierten automáticamente al formato de fecha.'}</small></label>
                 <label className="form-field validation-required" htmlFor="asset-source"><span><Database /> Fuente del dato <em>REQUERIDA PARA VALIDAR</em></span><Input id="asset-source" value={form.source} onChange={(event) => update('source', event.target.value)} placeholder="Manual técnico, medición, historial o revisión del técnico" /><small>Identifica de dónde salió la información para que pueda comprobarse.</small></label>
                 <label className="form-field" htmlFor="asset-validation"><span><CheckCircle2 /> Estado de validación de los datos</span><NativeSelect id="asset-validation" className="form-native-select" value={form.dataStatus} onChange={(event) => update('dataStatus', event.target.value as DataStatus)}><NativeSelectOption value="Demostrativo">Demostrativo · solo prueba</NativeSelectOption><NativeSelectOption value="Pendiente de validación">Pendiente · requiere evidencia técnica</NativeSelectOption><NativeSelectOption value="Validado">Validado · fuente y revisión confirmadas</NativeSelectOption></NativeSelect><small className="validation-select-help">“Vencida” pertenece al estado de mantenimiento, no a la validez técnica de los datos.</small></label>
               </div>

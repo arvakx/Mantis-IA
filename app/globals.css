@@ -2739,7 +2739,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 
 /* Ajustes de cierre: accesibilidad, estados vacíos y consistencia responsive. */
-.nav-item:focus-visible { outline: 3px solid #baff66; outline-offset: 2px; }
+.nav-item:focus-visible { outline: 3px solid #baff66!important; outline-offset: 2px!important; box-shadow: 0 0 0 2px #07172e,0 0 0 5px #baff66!important; }
+.inventory-search kbd { color: #46536b; background: #edf1f8; }
 .form-field > small,.validation-select-help,.document-form-field small { color: #58657b; }
 .field-error { color: #a3233b!important; font-weight: 750; }
 .reading-plausibility-warning { display:flex; align-items:flex-start; gap:10px; margin-top:14px; padding:13px 15px; color:#7b3d00; border:1px solid #edb45c; border-radius:12px; background:#fff6dc; font-size:12px; line-height:1.45; cursor:pointer; }
@@ -3198,8 +3199,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 
 /* Escritorios de poca altura: conserva visibles las cuatro acciones. */
-@media (min-width:1201px) and (max-height:820px) {
-  .inventory-content { padding-top: 10px; padding-bottom: 10px; }
+@media (min-width:1201px) and (max-height:920px) {
+  .inventory-content { padding-top: 6px; padding-bottom: 10px; }
   .inventory-content .inventory-intro { margin-bottom: 8px; padding-block: 13px; }
   .inventory-content .inventory-heading h2 { font-size: 27px; }
   .inventory-content .inventory-metrics { margin-bottom: 8px; }
@@ -3223,9 +3224,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .inventory-content .next-task > strong { font-size: 12px; line-height: 1.15; }
   .inventory-content .next-task > p { display: none; }
   .inventory-content .task-progress { margin-top: 2px; }
-  .inventory-content .math-strip { display: none; }
+  .inventory-content .math-strip { margin-top: 4px; border-radius: 9px; }
+  .inventory-content .math-strip summary { min-height: 30px; padding: 4px 8px; }
+  .inventory-content .math-strip summary span,
+  .inventory-content .math-strip summary em { overflow: hidden; font-size: 10px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+  .inventory-content .math-strip summary span { min-width: 0; }
+  .inventory-content .math-strip > div { padding: 6px 8px; font-size: 10px; line-height: 1.25; }
+  .inventory-content .math-strip .math-values { font-size: 9.5px; }
+  .inventory-content .math-strip small { margin-top: 2px; font-size: 9.5px; line-height: 1.25; }
   .inventory-content .detail-actions { margin-top: auto; padding-top: 5px; }
   .inventory-content .detail-actions.detail-actions-four button { height: 32px; font-size: 10px; }
+}
+
+@media (min-width:1201px) and (max-width:1600px) {
+  .inventory-metrics .metric-copy { padding-right: 52px; }
+  .inventory-metrics .metric-card p { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (min-width:1201px) and (max-width:1400px) {
+  .inventory-metrics .metric-copy { padding-right: 42px; }
+  .inventory-metrics .metric-card p { display: -webkit-box; overflow: hidden; line-height: 1.15; text-overflow: clip; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 
 @media (max-width:680px) {

@@ -6,12 +6,6 @@
 
 Este guion usa los resultados de las dos pruebas realizadas: una prueba piloto con 3 participantes y una segunda prueba con 5 participantes. Las dos se presentan por separado y como evidencia preliminar, no como una validación institucional.
 
-> **Antes de grabar, confirmar dos datos y ajustar las frases marcadas con ⚠:**
-> 1. **Orden de los métodos en la segunda prueba.** Por cómo corrió el cronómetro, parece que los cinco participantes usaron primero Office y después Mantis. Si fue así, se mantiene la frase sobre el efecto de aprendizaje. Si el orden se alternó, se reemplaza por «el orden de los métodos se alternó entre participantes».
-> 2. **P02.** Su cronómetro de Office se reinició dos veces; se sumaron los tres tramos registrados. Si antes de reiniciar se perdió tiempo, el total de Office de P02 queda subestimado.
-
----
-
 ## 0:00–0:37 · Introducción
 
 **Narración**
@@ -42,7 +36,7 @@ Cada máquina tiene una ficha central. La prioridad preventiva se calcula con tr
 
 Para evaluar el prototipo se hizo una comparación pareada: cada participante realizó las mismas tres tareas con archivos de Office y con Mantis. Las tareas fueron identificar la máquina con mantenimiento vencido, registrar el mantenimiento y confirmar los datos registrados. Se midió el tiempo de cada tarea con cronómetro y se anotaron los errores observados. Primero se hizo una prueba piloto con tres estudiantes y luego una segunda prueba con cinco estudiantes distintos. Los datos de las máquinas fueron simulados y el escenario fue controlado.
 
-⚠ *Si todos empezaron con Office, añadir:* En la segunda prueba todos los participantes usaron primero Office, por lo que parte de la mejora puede deberse a que ya conocían la tarea.
+En la segunda prueba todos los participantes usaron primero Office, por lo que parte de la mejora puede deberse a que ya conocían la tarea.
 
 **Visuales**
 
@@ -87,7 +81,7 @@ Por el tamaño de las muestras, estos resultados son preliminares y no permiten 
 
 **Narración**
 
-En las dos pruebas, Mantis redujo en más de un cuarenta por ciento el tiempo promedio para consultar, registrar y confirmar un mantenimiento dentro del escenario evaluado, y la ventaja se concentró en el registro. El estudio tiene límites claros: muestras pequeñas, datos simulados y un solo equipo. ⚠ *Si aplica:* además, el orden de los métodos no se alternó. Por eso todavía no demuestra una implementación institucional. Su principal aporte es reunir la información, orientar la prioridad preventiva y conservar la trazabilidad de cada mantenimiento.
+En las dos pruebas, Mantis redujo en más de un cuarenta por ciento el tiempo promedio para consultar, registrar y confirmar un mantenimiento dentro del escenario evaluado, y la ventaja se concentró en el registro. El estudio tiene límites claros: muestras pequeñas, datos simulados y un solo equipo. Además, el orden de los métodos no se alternó. Por eso todavía no demuestra una implementación institucional. Su principal aporte es reunir la información, orientar la prioridad preventiva y conservar la trazabilidad de cada mantenimiento.
 
 ## 4:20–4:40 · Futuro y cierre
 

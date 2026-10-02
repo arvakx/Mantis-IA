@@ -110,10 +110,13 @@ export function MaintenanceRecordDialog({
   const absoluteMinimumDate = minimumDate.getTime() < new Date(2000, 0, 1).getTime()
     ? new Date(2000, 0, 1)
     : minimumDate;
+  const minimumDateLabel = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
+    .format(absoluteMinimumDate)
+    .replace(/\.$/, '');
   const dateValidationMessage = Number.isNaN(performedAtValue.getTime())
     ? 'Escribe una fecha y hora válidas.'
     : performedAtValue.getTime() < absoluteMinimumDate.getTime()
-      ? `No puede ser anterior al ${new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(absoluteMinimumDate)}.`
+      ? `No puede ser anterior al ${minimumDateLabel}.`
       : performedAtValue.getTime() > validationNow + 5 * 60_000
         ? 'La fecha no puede estar en el futuro.'
         : null;

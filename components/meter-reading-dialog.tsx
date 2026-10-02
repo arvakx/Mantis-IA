@@ -82,9 +82,9 @@ export function MeterReadingDialog({
   const availableOperatingHours = usageBaseTime
     ? Math.max(0, (validationNow - usageBaseTime) / 3_600_000)
     : null;
-  const implausibleIncrease = difference > 0
-    && availableOperatingHours !== null
-    && difference > availableOperatingHours + 0.1;
+  const implausibleIncrease = difference > 0 && (availableOperatingHours !== null
+    ? difference > availableOperatingHours + 0.1
+    : difference > 1_000);
 
   function update<Key extends keyof ReadingForm>(key: Key, value: ReadingForm[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -156,7 +156,7 @@ export function MeterReadingDialog({
           </div>
 
           {error && <div className="reading-error" role="alert"><AlertTriangle /> {error}</div>}
-          {implausibleIncrease && <label className="reading-plausibility-warning" htmlFor="reading-plausibility-confirm"><input id="reading-plausibility-confirm" type="checkbox" checked={implausibleConfirmed} onChange={(event) => { setImplausibleConfirmed(event.target.checked); setError(null); }} /><AlertTriangle /><span><strong>Incremento fuera del rango posible</strong>Desde la última base transcurrieron aproximadamente {Math.max(0.1, availableOperatingHours ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 1 })} horas, pero intentas sumar {formatHours(difference)} h. Verifica el horómetro y confirma si el dato es correcto.</span></label>}
+          {implausibleIncrease && <label className="reading-plausibility-warning" htmlFor="reading-plausibility-confirm"><input id="reading-plausibility-confirm" type="checkbox" checked={implausibleConfirmed} onChange={(event) => { setImplausibleConfirmed(event.target.checked); setError(null); }} /><AlertTriangle /><span><strong>Incremento fuera del rango posible</strong>{availableOperatingHours === null ? `No existe una lectura ni una fecha de servicio utilizable como referencia, y el aumento supera 1.000 h (${formatHours(difference)} h).` : `Desde la última base transcurrieron aproximadamente ${Math.max(0.1, availableOperatingHours).toLocaleString('es-CO', { maximumFractionDigits: 1 })} horas, pero intentas sumar ${formatHours(difference)} h.`} Verifica el horómetro y confirma si el dato es correcto.</span></label>}
           </div>
 
           <DialogFooter className="reading-dialog-actions">

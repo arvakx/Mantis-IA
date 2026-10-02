@@ -26,7 +26,7 @@ Todos realizaron las mismas tres tareas: identificar la máquina con mantenimien
 - Participantes más rápidos con Mantis: 4 de 5.
 - Errores observados: 2 con Office y 1 con Mantis.
 
-La mayor diferencia promedio estuvo en el registro del mantenimiento: 189,01 s con Office frente a 110,20 s con Mantis. La ubicación de la máquina vencida tomó menos de cinco segundos con ambos métodos.
+La mayor diferencia promedio estuvo en el registro del mantenimiento: 189,41 s con Office frente a 110,20 s con Mantis. La ubicación de la máquina vencida tomó menos de cinco segundos con ambos métodos.
 
 ## Tratamiento de los cronómetros
 

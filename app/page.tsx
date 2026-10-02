@@ -175,9 +175,10 @@ export default function Home() {
       return matchesStatus && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
   }, [filter, machines, searchQuery]);
-  const selected = filteredMachines.find((machine) => machine.id === selectedId)
+  // Las acciones explícitas trabajan siempre con el id solicitado. El filtro solo
+  // decide qué filas se ven; nunca puede sustituir silenciosamente la máquina de un diálogo.
+  const selected = machines.find((machine) => machine.id === selectedId)
     ?? filteredMachines[0]
-    ?? machines.find((machine) => machine.id === selectedId)
     ?? machines[0]
     ?? initialMachines[0];
   useEffect(() => {
@@ -526,6 +527,13 @@ export default function Home() {
     setEditorOpen(true);
   }
 
+  function selectMachineFromExternalAction(machineId: string) {
+    // Una tarjeta o acceso externo al inventario debe revelar su máquina antes de abrir acciones.
+    setFilter('Todas');
+    setSearchQuery('');
+    setSelectedId(machineId);
+  }
+
   function saveMachine(machine: Machine) {
     if (!storageReady || storageBlocked) return;
     setMachines((current) => editorMode === 'create'
@@ -772,8 +780,8 @@ export default function Home() {
                         <h3>{machine.name}</h3><p>{machine.id} · {machine.location}</p>
                         <div className="priority-reason">{machine.status === 'Vencida' ? <AlertTriangle aria-hidden="true" /> : <Clock3 aria-hidden="true" />}<div><strong>{machine.status === 'Vencida' ? `Mantenimiento vencido por ${formatHours(machine.hours - getNextServiceAt(machine))} h` : `Próximo servicio en ${formatHours(getNextServiceAt(machine) - machine.hours)} h`}</strong><span>{machine.nextTask}</span></div></div>
                         <div className="priority-actions">
-                          <Button className="light-action" onClick={() => { setSelectedId(machine.id); setMaintenanceDialogOpen(true); }}><Wrench data-icon="inline-start" /> Registrar servicio</Button>
-                          <Button variant="ghost" className="transparent-action" onClick={() => { setSelectedId(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
+                          <Button className="light-action" onClick={() => { selectMachineFromExternalAction(machine.id); setMaintenanceDialogOpen(true); }}><Wrench data-icon="inline-start" /> Registrar servicio</Button>
+                          <Button variant="ghost" className="transparent-action" onClick={() => { selectMachineFromExternalAction(machine.id); setActiveView('machines'); }}>Abrir máquina <ChevronRight data-icon="inline-end" /></Button>
                         </div>
                       </div>
                       <div className="health-orbit" style={{ '--health': `${calculatePreventiveIndex(machine)}%` } as React.CSSProperties} aria-label={`Índice preventivo: ${calculatePreventiveIndex(machine)} de 100; porcentaje del intervalo todavía disponible.`}><div className="health-orbit-content"><strong>{calculatePreventiveIndex(machine)}</strong><span>Índice preventivo</span><small className="orbit-status-note">Intervalo disponible</small></div><i className="orbit-dot" /></div>
