@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDailyUsage, forecastNextService, parseSpanishDate } from '../lib/usage-forecast';
+import { estimateDailyUsage, forecastNextService, formatForecastDate, parseSpanishDate } from '../lib/usage-forecast';
 
 void test('interpreta los formatos de fecha usados en Mantis', () => {
   assert.deepEqual(parseSpanishDate('14 jun 2026'), new Date(2026, 5, 14));
@@ -44,4 +44,38 @@ void test('65 h restantes a 6,5 h/día son 10 días', () => {
     assert.equal(forecast.days, 10);
     assert.deepEqual(forecast.date, new Date(2026, 9, 10));
   }
+});
+
+void test('no calcula el ritmo con una base de más de dos años', () => {
+  const staleReadings = [
+    { previousHours: 100, currentHours: 110, recordedAt: '2022-01-01T12:00:00Z' },
+    { previousHours: 110, currentHours: 120, recordedAt: '2022-01-03T12:00:00Z' },
+  ];
+  assert.equal(estimateDailyUsage(
+    { hours: 120, lastServiceHours: 100, lastService: '01 ene 2022' },
+    staleReadings,
+    new Date(2026, 9, 1),
+  ), null);
+});
+
+void test('una proyeccion superior a 365 dias se identifica como mas de un año', () => {
+  const forecast = forecastNextService(500, { hoursPerDay: 1, basis: 'lecturas', spanDays: 30 }, new Date(2026, 9, 1));
+  assert.equal(forecast.kind, 'long-term');
+  if (forecast.kind === 'long-term') assert.equal(forecast.days, 500);
+});
+
+void test('una base de exactamente dos años sigue siendo utilizable', () => {
+  const rate = estimateDailyUsage(
+    { hours: 830, lastServiceHours: 100, lastService: '02 oct 2024' },
+    [],
+    new Date(2026, 9, 1),
+  );
+  assert.equal(rate?.basis, 'ultimo-servicio');
+});
+
+void test('la fecha estimada incluye el año solo cuando cambia de año', () => {
+  const sameYear = formatForecastDate(new Date(2026, 10, 5), new Date(2026, 9, 1));
+  const nextYear = formatForecastDate(new Date(2027, 0, 5), new Date(2026, 9, 1));
+  assert.doesNotMatch(sameYear, /2026/);
+  assert.match(nextYear, /2027/);
 });

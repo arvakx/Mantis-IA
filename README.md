@@ -30,7 +30,7 @@ La versión actual incluye:
 - Métricas del tablero conectadas al inventario: cada tarjeta abre el conjunto correspondiente y la validación se calcula desde los datos, sin porcentajes ficticios.
 - Vista independiente de Máquinas con inventario completo, búsqueda por código, nombre, fabricante, modelo o serie, filtros, selección, detalle contextual y acceso al registro de activos.
 - Escena industrial original para contextualizar el laboratorio sin representar una máquina real de la USTA.
-- Siete máquinas de demostración y dos escenarios experimentales reproducibles con doce activos cada uno.
+- Cinco máquinas de demostración y dos escenarios experimentales reproducibles con doce activos cada uno.
 - Filtros y ficha central del activo con función, contexto operativo, condición y plan preventivo.
 - El indicador visual de condición permanece identificado como demostrativo y no validado; no interviene en la prioridad ni se presenta como diagnóstico.
 - Estado visible de la evidencia: datos demostrativos, borradores y campos aún por validar durante el experimento o mediante revisión experta.

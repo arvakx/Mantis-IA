@@ -27,3 +27,14 @@ void test('cada preparación entrega una copia independiente', () => {
   first.data.machines[0].hours = 1;
   assert.equal(getExperimentScenario('A').data.machines[0].hours, 860);
 });
+
+void test('los escenarios dejan fabricante y modelo vacíos y asignan tareas coherentes', () => {
+  for (const scenarioId of ['A', 'B'] as const) {
+    const machines = getExperimentScenario(scenarioId).data.machines;
+    assert.ok(machines.every((machine) => machine.manufacturer === '' && machine.model === ''));
+    assert.ok(machines.every((machine) => machine.origin === 'experiment'));
+    assert.match(machines.find((machine) => machine.id.startsWith('HOR'))?.nextTask ?? '', /resistencias|temperatura/i);
+    assert.match(machines.find((machine) => machine.id.startsWith('COMP'))?.nextTask ?? '', /aceite|filtro/i);
+    assert.doesNotMatch(machines.find((machine) => machine.id.startsWith('HOR'))?.nextTask ?? '', /aceite/i);
+  }
+});

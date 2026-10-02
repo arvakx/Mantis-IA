@@ -2,6 +2,7 @@ export type MachineStatus = 'Operativa' | 'Atención próxima' | 'Vencida';
 export type DataStatus = 'Demostrativo' | 'Pendiente de validación' | 'Validado';
 
 export type Machine = {
+  origin?: 'factory' | 'user' | 'experiment';
   id: string;
   name: string;
   type: string;

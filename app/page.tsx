@@ -49,7 +49,7 @@ import {
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
 import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, sortMaintenanceByExecution, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
-import { estimateDailyUsage, forecastNextService } from '@/lib/usage-forecast';
+import { estimateDailyUsage, forecastNextService, formatForecastDate } from '@/lib/usage-forecast';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 import { experimentScenarios, getExperimentScenario, type ExperimentScenarioId } from '@/lib/experiment-scenarios';
 import {
@@ -89,6 +89,7 @@ const CASES_STORAGE_KEY = 'mantis-ia-rcm-cases-v1';
 const READINGS_STORAGE_KEY = 'mantis-ia-meter-readings-v1';
 const MAINTENANCE_STORAGE_KEY = 'mantis-ia-maintenance-records-v1';
 const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
+const EXPERIMENT_MODE_SESSION_KEY = 'mantis-experiment-mode-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 const EXPERIMENT_PARTICIPANT_CODES = Array.from({ length: 10 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`);
 // Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una función real.
@@ -118,6 +119,7 @@ function migrateStoredMachine(machine: StoredMachine): Machine {
 
   return {
     ...migrated,
+    origin: machine.origin ?? (seededMachine ? 'factory' : 'user'),
     manufacturer: typeof machine.manufacturer === 'string' ? machine.manufacturer : '',
     model: typeof machine.model === 'string' ? machine.model : '',
     serialNumber: typeof machine.serialNumber === 'string' ? machine.serialNumber : '',
@@ -155,15 +157,15 @@ export default function Home() {
   const [experimentProfile, setExperimentProfile] = useState('Estudiante');
   const [activeExperiment, setActiveExperiment] = useState<ExperimentSession | null>(null);
   const [experimentResults, setExperimentResults] = useState<ExperimentSession[]>([]);
+  const [experimentStorageReady, setExperimentStorageReady] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const experimentModeEnabled = true;
+  const [experimentModeEnabled, setExperimentModeEnabled] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
   const [assistantSource, setAssistantSource] = useState('Plan preventivo registrado');
   const [notice, setNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const selected = machines.find((machine) => machine.id === selectedId) ?? machines[0];
   const filteredMachines = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLocaleLowerCase('es');
     return machines.filter((machine) => {
@@ -173,6 +175,16 @@ export default function Home() {
       return matchesStatus && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
   }, [filter, machines, searchQuery]);
+  const selected = filteredMachines.find((machine) => machine.id === selectedId)
+    ?? filteredMachines[0]
+    ?? machines.find((machine) => machine.id === selectedId)
+    ?? machines[0]
+    ?? initialMachines[0];
+  useEffect(() => {
+    if (filteredMachines.length === 0 || filteredMachines.some((machine) => machine.id === selectedId)) return;
+    const timer = window.setTimeout(() => setSelectedId(filteredMachines[0].id), 0);
+    return () => window.clearTimeout(timer);
+  }, [filteredMachines, selectedId]);
   const overdueCount = machines.filter((machine) => machine.status === 'Vencida').length;
   const warningCount = machines.filter((machine) => machine.status === 'Atención próxima').length;
   const attentionCount = overdueCount + warningCount;
@@ -258,28 +270,45 @@ export default function Home() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
-        const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
-        if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
-        if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+        const params = new URLSearchParams(window.location.search);
+        const requestedMode = params.get('experiment');
+        if (requestedMode === '1') window.sessionStorage.setItem(EXPERIMENT_MODE_SESSION_KEY, '1');
+        if (requestedMode === '0') window.sessionStorage.removeItem(EXPERIMENT_MODE_SESSION_KEY);
+        setExperimentModeEnabled(requestedMode === '1' || (requestedMode === null && window.sessionStorage.getItem(EXPERIMENT_MODE_SESSION_KEY) === '1'));
       } catch {
-        setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+        setExperimentModeEnabled(false);
       }
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
+        const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
+        if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
+        if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+      } catch {
+        setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+      } finally { setExperimentStorageReady(true); }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!experimentStorageReady) return;
     try {
       if (activeExperiment) window.localStorage.setItem(EXPERIMENT_ACTIVE_KEY, JSON.stringify(activeExperiment));
       else window.localStorage.removeItem(EXPERIMENT_ACTIVE_KEY);
     } catch { /* La prueba continúa en memoria. */ }
-  }, [activeExperiment]);
+  }, [activeExperiment, experimentStorageReady]);
 
   useEffect(() => {
+    if (!experimentStorageReady) return;
     try { window.localStorage.setItem(EXPERIMENT_RESULTS_KEY, JSON.stringify(experimentResults)); }
     catch { /* La prueba continúa en memoria. */ }
-  }, [experimentResults]);
+  }, [experimentResults, experimentStorageReady]);
 
   useEffect(() => {
     if (!storageReady || storageBlocked) return;
@@ -501,7 +530,7 @@ export default function Home() {
     if (!storageReady || storageBlocked) return;
     setMachines((current) => editorMode === 'create'
       ? [...current, machine]
-      : current.map((item) => item.id === selected.id ? { ...machine, hours: item.hours, lastServiceHours: item.lastServiceHours, lastService: item.lastService, status: calculateMachineStatus(item.hours, item.lastServiceHours, machine.maintenanceInterval) } : item));
+      : current.map((item) => item.id === selected.id ? { ...machine, hours: item.hours, lastServiceHours: item.lastServiceHours, status: calculateMachineStatus(item.hours, item.lastServiceHours, machine.maintenanceInterval) } : item));
     setSelectedId(machine.id);
     setActiveView('machines');
     setEditorOpen(false);
@@ -538,6 +567,26 @@ export default function Home() {
     window.setTimeout(() => setNotice(null), 2800);
   }
 
+  function deleteDocument(documentId: string) {
+    setDocuments((current) => current.filter((item) => item.id !== documentId));
+    setNotice('Documento e historial de validación eliminados.');
+    window.setTimeout(() => setNotice(null), 2800);
+  }
+
+  function deleteMachine(machineId: string) {
+    const machine = machines.find((item) => item.id === machineId);
+    if (!machine || machine.origin !== 'user') return;
+    setMachines((current) => current.filter((item) => item.id !== machineId));
+    setMeterReadings((current) => current.filter((item) => item.machineId !== machineId));
+    setMaintenanceRecords((current) => current.filter((item) => item.machineId !== machineId));
+    setMaintenanceCases((current) => current.filter((item) => item.machineId !== machineId));
+    setDocuments((current) => current.filter((item) => item.machineId !== machineId));
+    setSelectedId(machines.find((item) => item.id !== machineId)?.id ?? initialMachines[0].id);
+    setEditorOpen(false);
+    setNotice(`${machineId} y sus registros asociados fueron eliminados.`);
+    window.setTimeout(() => setNotice(null), 3200);
+  }
+
   function askAssistant(event: { preventDefault: () => void }) {
     event.preventDefault();
     if (!prompt.trim()) return;
@@ -572,7 +621,7 @@ export default function Home() {
       return (
         <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={(event) => selectMachineRow(machine.id, event.currentTarget)}>
           <span className="machine-identity"><i><Activity /></i><span><strong>{machine.name}</strong><small>{machine.id} · {machine.location}</small></span></span>
-          <span><Badge className={`status-badge ${statusStyles[machine.status]}`}>{machine.status}</Badge></span>
+          <span><Badge aria-label={machine.status} className={`status-badge ${statusStyles[machine.status]}`}><span className="status-label-full">{machine.status}</span><span className="status-label-compact" aria-hidden="true">{machine.status === 'Atención próxima' ? 'Próxima' : machine.status}</span></Badge></span>
           <span className="mono-value">{formatHours(machine.hours)} h</span>
           <span className={difference < 0 ? 'due-critical' : 'due-value'}>{difference < 0 ? `${Math.abs(difference)} h vencidas` : `en ${difference} h`}</span>
           <span className="condition-cell" aria-label={`Índice preventivo: ${preventiveIndex} de 100; porcentaje del intervalo todavía disponible`}><strong>{preventiveIndex}/100</strong><i aria-hidden="true"><b style={{ width: `${preventiveIndex}%` }} /></i></span>
@@ -601,7 +650,11 @@ export default function Home() {
   const selectedForecast = forecastNextService(selectedServiceDelta, estimateDailyUsage(selected, selectedReadings));
   const attentionHours = Math.round(selected.maintenanceInterval * ATTENTION_THRESHOLD);
 
-  const machineDetailColumn = (
+  const machineDetailColumn = filteredMachines.length === 0 ? (
+    <aside className="detail-column">
+      <article className="machine-detail machine-detail-empty"><Search /><h3>Sin máquinas para mostrar</h3><p>Cambia el filtro o la búsqueda para volver a ver el detalle de un activo.</p><Button variant="outline" onClick={() => { setFilter('Todas'); setSearchQuery(''); }}>Limpiar filtros</Button></article>
+    </aside>
+  ) : (
     <aside className="detail-column">
       <article className={`machine-detail ${selectedServiceIsDue ? 'machine-detail-overdue' : ''}`}>
         <div className="detail-head"><div className="asset-code"><ScanLine /></div><div><p>{selected.id}</p><h3>{selected.name}</h3><span>{selected.manufacturer || selected.model ? `${selected.manufacturer}${selected.manufacturer && selected.model ? ' · ' : ''}${selected.model}` : selected.type}</span></div><button aria-label="Abrir ficha completa" onClick={() => setAssetProfileOpen(true)}><ArrowUpRight /></button></div>
@@ -612,9 +665,9 @@ export default function Home() {
         <div className="detail-stats detail-stats-four"><div><span>HORAS ACTUALES</span><strong>{formatHours(selected.hours)} h</strong></div><div><span>ÚLTIMO SERVICIO</span><strong>{formatHours(selected.lastServiceHours)} h</strong></div><div><span>INTERVALO</span><strong>{formatHours(selected.maintenanceInterval)} h</strong></div><div className={selectedServiceIsDue ? 'service-deadline-expired' : ''}><span>{selectedServiceIsDue ? 'VENCIÓ A LAS' : 'PRÓXIMO SERVICIO'}</span><strong>{formatHours(selectedNextServiceAt)} h</strong></div></div>
         <div className="next-task"><div className="task-heading"><span>{selectedServiceIsDue ? 'TAREA PENDIENTE' : 'PRÓXIMA TAREA'}</span><Badge variant="outline">Preventivo</Badge></div><strong>{selected.nextTask}</strong><p>{selectedServiceDelta < 0 ? `Debió ejecutarse a las ${formatHours(selectedNextServiceAt)} h y acumula ${formatHours(Math.abs(selectedServiceDelta))} h de retraso.` : selectedServiceDelta === 0 ? `Debe ejecutarse ahora, al alcanzar las ${formatHours(selectedNextServiceAt)} h.` : `Programada para las ${formatHours(selectedNextServiceAt)} h. Último servicio: ${selected.lastService}.`}</p><div className="task-progress"><span style={{ width: `${getServiceProgress(selected)}%` }} /></div></div>
         <details className="math-strip">
-          <summary><span>{selectedForecast.kind === 'date' ? `Fecha estimada ≈ ${new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(selectedForecast.date)}` : selectedForecast.kind === 'due' ? 'Servicio vencido' : 'Fecha estimada: sin datos'}</span><em>¿Cómo se calcula?</em></summary>
+          <summary><span>{selectedForecast.kind === 'date' ? `Fecha estimada ≈ ${formatForecastDate(selectedForecast.date)}` : selectedForecast.kind === 'long-term' ? 'Fecha estimada: más de un año' : selectedForecast.kind === 'due' ? 'Servicio vencido' : 'Fecha estimada: sin datos'}</span><em>¿Cómo se calcula?</em></summary>
           <div><b>Índice</b> = (próximo servicio − horas actuales) ÷ intervalo × 100<p className="math-values">({formatHours(selectedNextServiceAt)} − {formatHours(selected.hours)}) ÷ {formatHours(selected.maintenanceInterval)} × 100 = <b>{selectedPreventiveIndex}</b>{selectedServiceDelta < 0 ? ' (mínimo 0)' : ''}</p><small>«Atención próxima» cuando quedan ≤ {Math.round(ATTENTION_THRESHOLD * 100)} % del intervalo ({formatHours(attentionHours)} h en esta máquina).</small></div>
-          <div><b>Fecha estimada</b> = hoy + horas restantes ÷ ritmo de uso{selectedForecast.kind === 'due' ? <small>El intervalo ya se cumplió: la intervención debe programarse ahora.</small> : selectedForecast.kind === 'unknown' ? <small>Sin datos suficientes. Registra dos lecturas en días distintos.</small> : <small>{formatHours(selectedServiceDelta)} h ÷ {selectedForecast.rate.hoursPerDay.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h/día ≈ {Math.max(1, Math.round(selectedForecast.days))} días, según {selectedForecast.rate.basis === 'lecturas' ? 'las lecturas registradas' : 'las horas desde el último servicio'}. Proyección lineal: supone uso constante.</small>}</div>
+          <div><b>Fecha estimada</b> = hoy + horas restantes ÷ ritmo de uso{selectedForecast.kind === 'due' ? <small>El intervalo ya se cumplió: la intervención debe programarse ahora.</small> : selectedForecast.kind === 'unknown' ? <small>Sin datos suficientes o la base tiene más de dos años. Registra dos lecturas recientes en días distintos.</small> : <small>{formatHours(selectedServiceDelta)} h ÷ {selectedForecast.rate.hoursPerDay.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h/día ≈ {selectedForecast.kind === 'long-term' ? 'más de un año' : `${Math.max(1, Math.round(selectedForecast.days))} días`}, según {selectedForecast.rate.basis === 'lecturas' ? 'las lecturas registradas' : 'las horas desde el último servicio'}. Proyección lineal: supone uso constante.</small>}</div>
         </details>
         <div className="detail-actions detail-actions-four"><Button onClick={() => setReadingDialogOpen(true)}><Plus data-icon="inline-start" /> Lectura</Button><Button className="maintenance-record-action" onClick={() => setMaintenanceDialogOpen(true)}><Wrench data-icon="inline-start" /> Servicio</Button><Button variant="outline" onClick={() => openEditor('edit')}><Pencil data-icon="inline-start" /> Editar</Button><Button variant="outline" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Caso RCM</Button></div>
       </article>
@@ -638,7 +691,7 @@ export default function Home() {
     <main className="mantis-shell">
       <aside className={`side-rail ${mobileNavOpen ? 'side-rail-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={48} height={48} priority /></div>
+          <div className="brand-mark" aria-hidden="true"><Image src="/mantis-logo-96.png" alt="" width={48} height={48} priority /></div>
           <div><p>Mantis</p><span>Gestión visual de mantenimiento</span></div>
         </div>
 
@@ -660,7 +713,7 @@ export default function Home() {
               <span>{label}</span>
             </button>
           ))}
-          {experimentModeEnabled && <details className="system-tools" open>
+          {experimentModeEnabled && <details className="system-tools">
             <summary><Settings aria-hidden="true" /><span>Herramientas</span></summary>
             <div>
               <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
@@ -684,7 +737,7 @@ export default function Home() {
         <header className="top-bar">
           <div className="top-heading">
             <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Abrir navegación" onClick={() => setMobileNavOpen((open) => !open)}><Menu /></Button>
-            <div className="mobile-brand" aria-label="Mantis"><Image src="/mantis-precision-arm.png" alt="" width={34} height={34} /><span>Mantis</span></div>
+            <div className="mobile-brand" aria-label="Mantis"><Image src="/mantis-logo-96.png" alt="" width={34} height={34} /><span>Mantis</span></div>
             <div><p>Laboratorio Piloto <ChevronRight aria-hidden="true" /> {viewHeading.breadcrumb}</p><div className="top-title-line"><h1>{viewHeading.title}</h1><span>{viewHeading.description}</span></div></div>
           </div>
           <div className="top-actions">
@@ -776,7 +829,7 @@ export default function Home() {
               </section>
             </>
           ) : (
-            <DocumentLibrary documents={documents} machines={machines} onSave={saveDocument} onUpdate={updateDocument} />
+            <DocumentLibrary documents={documents} machines={machines} onSave={saveDocument} onUpdate={updateDocument} onDelete={deleteDocument} />
           )}
         </div>
       </section>
@@ -852,7 +905,9 @@ export default function Home() {
 
       {readingDialogOpen && (
         <MeterReadingDialog
+          key={`${selected.id}-${readingDialogOpen}`}
           machine={selected}
+          readings={selectedReadings}
           open
           onOpenChange={setReadingDialogOpen}
           onSave={saveMeterReading}
@@ -861,7 +916,9 @@ export default function Home() {
 
       {maintenanceDialogOpen && (
         <MaintenanceRecordDialog
+          key={`${selected.id}-${maintenanceDialogOpen}`}
           machine={selected}
+          maintenanceRecords={selectedMaintenanceRecords}
           correctableRecord={selectedMaintenanceRecords.find((record) => record.resetsPreventivePlan && record.serviceHours === selected.lastServiceHours)}
           correctionMinimumHours={Math.max(
             initialMachines.find((machine) => machine.id === selected.id)?.lastServiceHours ?? 0,
@@ -883,6 +940,9 @@ export default function Home() {
           existingIds={machines.map((machine) => machine.id)}
           onOpenChange={setEditorOpen}
           onSave={saveMachine}
+          canDelete={editorMode === 'edit' && selected.origin === 'user'}
+          onDelete={() => deleteMachine(selected.id)}
+          onRegisterReading={() => { setEditorOpen(false); setReadingDialogOpen(true); }}
         />
       )}
 

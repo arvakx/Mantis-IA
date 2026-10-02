@@ -44,16 +44,31 @@ const rows = {
 } satisfies Record<ExperimentScenarioId, ReadonlyArray<readonly [string, string, number, number, number]>>;
 
 function buildMachines(scenarioId: ExperimentScenarioId): Machine[] {
+  const profileFor = (id: string): Pick<Machine, 'type' | 'nextTask'> => {
+    if (id.startsWith('PNE')) return { type: 'Prensa', nextTask: 'Inspección de sellos, mangueras y resguardos' };
+    if (id.startsWith('TAL')) return { type: 'Taladro', nextTask: 'Inspección de correa y portabrocas' };
+    if (id.startsWith('BOM')) return { type: 'Bomba centrífuga', nextTask: 'Revisión de sello, acople y rodamientos' };
+    if (id.startsWith('ESM')) return { type: 'Esmeriladora', nextTask: 'Inspección de guarda, apoyo y muela' };
+    if (id.startsWith('TOR')) return { type: 'Torno', nextTask: 'Lubricación y control de alineación' };
+    if (id.startsWith('FRE')) return { type: 'Fresadora', nextTask: 'Lubricación de guías y revisión del husillo' };
+    if (id.startsWith('SIE')) return { type: 'Sierra', nextTask: 'Revisión de hoja, tensión y protecciones' };
+    if (id.startsWith('COMP')) return { type: 'Compresor', nextTask: 'Cambio de aceite y revisión de filtro' };
+    if (id.startsWith('MEZ')) return { type: 'Mezclador', nextTask: 'Inspección de paletas, eje y sellos' };
+    if (id.startsWith('EXT') || id.startsWith('VEN')) return { type: 'Ventilación', nextTask: 'Limpieza de filtros y revisión de rodamientos' };
+    if (id.startsWith('HOR')) return { type: 'Horno eléctrico', nextTask: 'Verificación de resistencias y sensor de temperatura' };
+    return { type: 'Pulidora', nextTask: 'Inspección de guarda, apoyo y rueda abrasiva' };
+  };
   return rows[scenarioId].map(([id, name, hours, lastServiceHours, maintenanceInterval]) => ({
     ...initialMachines[0],
+    ...profileFor(id),
+    origin: 'experiment',
     id,
     name,
     hours,
     lastServiceHours,
     maintenanceInterval,
-    type: 'Equipo de prueba',
-    manufacturer: 'No documentado',
-    model: 'No documentado',
+    manufacturer: '',
+    model: '',
     serialNumber: '',
     location: 'Escenario sintético',
     source: 'Escenario sintético para prueba controlada',
@@ -62,7 +77,6 @@ function buildMachines(scenarioId: ExperimentScenarioId): Machine[] {
     function: 'Función no validada; escenario de consulta y registro.',
     operatingContext: 'Prueba controlada de escritorio.',
     performanceStandard: 'Pendiente de validación',
-    nextTask: 'Cambio de aceite y revisión de filtro',
     status: calculateMachineStatus(hours, lastServiceHours, maintenanceInterval),
   }));
 }

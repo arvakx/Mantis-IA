@@ -1104,7 +1104,7 @@ button.machine-row.selected { box-shadow: inset 4px 0 #7657ff; }
 .top-title-line h1 { flex: 0 0 auto; }
 .top-title-line > span { overflow: hidden; color: #778197; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .content-wrap { max-width: 1700px; padding: 18px 24px 30px; }
-.visual-hero { position: relative; isolation: isolate; min-height: 228px; display: flex; align-items: center; overflow: hidden; margin-bottom: 16px; padding: 28px; color: #fff; border: 1px solid #273d6a; border-radius: 17px; background-image: linear-gradient(90deg,rgba(3,13,32,.98) 0%,rgba(4,19,43,.88) 31%,rgba(7,22,52,.28) 64%,rgba(13,27,67,.28) 100%),url('/mantis-industrial-hero.png'); background-size: cover; background-position: center 52%; box-shadow: 0 18px 40px rgba(22,35,75,.16); }
+.visual-hero { position: relative; isolation: isolate; min-height: 228px; display: flex; align-items: center; overflow: hidden; margin-bottom: 16px; padding: 28px; color: #fff; border: 1px solid #273d6a; border-radius: 17px; background-image: linear-gradient(90deg,rgba(3,13,32,.98) 0%,rgba(4,19,43,.88) 31%,rgba(7,22,52,.28) 64%,rgba(13,27,67,.28) 100%),url('/mantis-industrial-hero.webp'); background-size: cover; background-position: center 52%; box-shadow: 0 18px 40px rgba(22,35,75,.16); }
 .visual-hero::before { content: ''; position: absolute; z-index: -1; inset: 0; opacity: .28; background-image: linear-gradient(rgba(65,229,211,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(65,229,211,.08) 1px,transparent 1px); background-size: 34px 34px; mask-image: linear-gradient(90deg,#000,transparent 55%); }
 .visual-hero-copy { position: relative; z-index: 2; max-width: 620px; }
 .hero-status { height: 28px; gap: 6px; padding-inline: 10px; color: #d8fff7; border: 1px solid rgba(67,226,199,.45); border-radius: 99px; background: rgba(14,141,117,.55); box-shadow: 0 0 22px rgba(27,220,185,.14); font: 800 10px var(--font-tech); letter-spacing: .05em; }
@@ -1155,7 +1155,7 @@ button.machine-row.selected { box-shadow: inset 4px 0 #7657ff; }
 .metric-mini-ring span { position: relative; z-index: 1; margin: 0; color: #13796e; font: 750 12px var(--font-numbers); }
 .operations-grid { grid-template-columns: minmax(0,1.7fr) minmax(330px,.65fr); gap: 15px; }
 .main-column,.detail-column { gap: 15px; }
-.priority-panel { min-height: 260px; padding: 25px; border-color: #263c72; border-radius: 16px; background-image: linear-gradient(90deg,rgba(4,12,31,.98) 0%,rgba(9,19,48,.91) 39%,rgba(8,21,55,.32) 70%,rgba(9,20,54,.78) 100%),url('/mantis-industrial-hero.png'); background-size: cover; background-position: center 54%; box-shadow: 0 18px 42px rgba(15,25,62,.2); }
+.priority-panel { min-height: 260px; padding: 25px; border-color: #263c72; border-radius: 16px; background-image: linear-gradient(90deg,rgba(4,12,31,.98) 0%,rgba(9,19,48,.91) 39%,rgba(8,21,55,.32) 70%,rgba(9,20,54,.78) 100%),url('/mantis-industrial-hero.webp'); background-size: cover; background-position: center 54%; box-shadow: 0 18px 42px rgba(15,25,62,.2); }
 .priority-panel::before { content: ''; position: absolute; inset: 0; opacity: .3; background: radial-gradient(circle at 76% 48%,transparent 0 14%,rgba(55,235,216,.17) 14.3% 14.8%,transparent 15.1% 20%,rgba(105,90,255,.12) 20.3% 20.8%,transparent 21.1%); pointer-events: none; }
 .priority-copy { max-width: 61%; }
 .priority-panel h3 { margin-top: 16px; font-size: 30px; }
@@ -2202,7 +2202,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   min-height: 205px;
   background-image:
     linear-gradient(90deg,rgba(3,13,32,.98) 0%,rgba(4,19,43,.9) 34%,rgba(7,22,52,.34) 66%,rgba(13,27,67,.34) 100%),
-    url('/mantis-industrial-hero.png');
+    url('/mantis-industrial-hero.webp');
 }
 .operations-content .visual-hero-copy { max-width: 650px; }
 .operations-content .visual-hero h2 em { color: #65f2d1; }
@@ -2535,7 +2535,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   border-color: #284b78;
   background-image:
     linear-gradient(90deg,rgba(7,23,46,.99) 0%,rgba(9,33,65,.92) 34%,rgba(28,37,91,.35) 68%,rgba(21,31,79,.34) 100%),
-    url('/mantis-industrial-hero.png');
+    url('/mantis-industrial-hero.webp');
   box-shadow: 0 18px 42px rgba(7,23,46,.2);
 }
 .visual-hero::before { background-image: linear-gradient(rgba(53,222,199,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(53,222,199,.09) 1px,transparent 1px); }
@@ -2573,7 +2573,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   border-color: #284b78;
   background-image:
     linear-gradient(90deg,rgba(7,23,46,.99) 0%,rgba(11,29,62,.92) 41%,rgba(21,28,75,.34) 72%,rgba(13,30,67,.8) 100%),
-    url('/mantis-industrial-hero.png');
+    url('/mantis-industrial-hero.webp');
   box-shadow: 0 18px 42px rgba(7,23,46,.22);
 }
 .priority-panel::before { background: radial-gradient(circle at 76% 48%,transparent 0 14%,rgba(53,222,199,.2) 14.3% 14.8%,transparent 15.1% 20%,rgba(108,75,255,.15) 20.3% 20.8%,transparent 21.1%); }
@@ -2736,6 +2736,38 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .inventory-content .activity-list:focus-visible {
   outline: 2px solid rgba(108,75,255,.55);
   outline-offset: -2px;
+}
+
+/* Ajustes de cierre: accesibilidad, estados vacíos y consistencia responsive. */
+.nav-item:focus-visible { outline: 3px solid #baff66; outline-offset: 2px; }
+.form-field > small,.validation-select-help,.document-form-field small { color: #58657b; }
+.field-error { color: #a3233b!important; font-weight: 750; }
+.reading-plausibility-warning { display:flex; align-items:flex-start; gap:10px; margin-top:14px; padding:13px 15px; color:#7b3d00; border:1px solid #edb45c; border-radius:12px; background:#fff6dc; font-size:12px; line-height:1.45; cursor:pointer; }
+.reading-plausibility-warning input { margin-top:3px; accent-color:#744cff; }
+.reading-plausibility-warning svg { width:18px; flex:0 0 auto; }
+.reading-plausibility-warning span,.reading-plausibility-warning strong { display:block; }
+.machine-detail-empty { min-height:310px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; text-align:center; color:#65728a; }
+.machine-detail-empty > svg { width:42px; height:42px; color:#6d4aff; }
+.machine-detail-empty h3,.machine-detail-empty p { margin:0; }
+.destructive-outline { color:#a52a43!important; border-color:#efb5c1!important; background:#fff8fa!important; }
+.destructive-outline:hover { background:#ffedf1!important; }
+.editor-inline-action { align-self:flex-start; margin-top:3px; }
+.top-heading,.top-heading > div:last-child,.top-title-line { min-width:0; }
+.top-heading { flex:1 1 auto; }
+.top-title-line h1 { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.top-actions { flex:0 0 auto; }
+.priority-machine-card { display:flex; flex-direction:column; }
+.priority-machine-card .priority-copy { display:flex; flex:1; flex-direction:column; }
+.priority-machine-card .priority-actions { margin-top:auto!important; padding-top:19px; }
+
+@media (max-width:760px) {
+  .top-bar { gap:8px; }
+  .top-heading { max-width:calc(100% - 80px); overflow:hidden; padding-right:0; }
+  .top-heading > div:last-child { flex:1; overflow:hidden; }
+  .top-heading h1 { max-width:100%; }
+  .document-table .document-row > td:nth-child(5) { display:flex!important; grid-column:1; grid-row:2; align-items:center; padding:0 0 10px 54px; }
+  .document-table .document-row > td:nth-child(6) { grid-column:2; grid-row:1 / span 2; align-self:center; }
+  .document-table .document-row > td.document-main { grid-column:1; grid-row:1; }
 }
 
 /* Herramientas secundarias: disponibles sin ocupar la navegación principal de la feria */
@@ -3116,4 +3148,94 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .editor-sheet [aria-invalid='true'] { border-color: #e0718a; }
 @media (max-width:680px) {
   .editor-error-footer { padding: 11px 16px; font-size: 12.5px; }
+}
+
+/* ── Cierre responsivo y modo experimental (oct. 2026) ───────────────── */
+/* Lectura: encabezado y acciones siempre visibles; solo el cuerpo se desplaza. */
+.reading-dialog { grid-template-rows: auto minmax(0,1fr); }
+.reading-form { display: grid; min-height: 0; grid-template-rows: minmax(0,1fr) auto; overflow: hidden; padding: 0; }
+.reading-form-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 21px 24px 0; scrollbar-width: thin; scrollbar-color: #7657ff #e8edf5; }
+.reading-dialog-actions { margin: 0!important; }
+
+/* Los demás diálogos nunca crecen más que la pantalla disponible. */
+.maintenance-dialog,
+.reading-dialog,
+.document-dialog,
+.backup-dialog,
+.experiment-reset-dialog { max-height: calc(100dvh - 32px); }
+.document-dialog { grid-template-rows: auto auto minmax(0,1fr); }
+.document-form,
+.document-review-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
+.document-dialog-footer,
+.document-review-footer { position: sticky; z-index: 3; bottom: 0; padding-top: 12px; background: rgba(255,255,255,.98); }
+.backup-dialog,
+.experiment-reset-dialog { overflow-y: auto; overscroll-behavior: contain; }
+.experiment-reset-dialog [data-slot='alert-dialog-footer'] { position: sticky; z-index: 3; bottom: -16px; background: rgba(255,255,255,.98); }
+
+/* Reserva una zona exclusiva para las decoraciones de los indicadores. */
+@media (min-width:921px) {
+  .inventory-metrics .metric-copy { min-width: 0; padding-right: 64px; }
+  .inventory-metrics .metric-copy > span { max-width: 100%; }
+}
+
+/* En inventarios estrechos se abrevia únicamente la etiqueta visual. */
+.status-label-compact { display: none; }
+@container machine-inventory (max-width:900px) {
+  .status-label-full { display: none; }
+  .status-label-compact { display: inline; }
+  .inventory-panel .machine-row {
+    grid-template-columns: minmax(190px,1.6fr) minmax(82px,.58fr) 72px minmax(100px,.72fr) minmax(104px,.76fr) 30px;
+  }
+}
+
+/* La biblioteca pasa a dos líneas antes de que el botón toque el borde. */
+@media (min-width:761px) and (max-width:1450px) {
+  .document-toolbar { align-items: flex-start; flex-direction: column; }
+  .document-controls { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .document-search { width: auto; min-width: 280px; flex: 1 1 360px; }
+  .document-controls select { min-width: 150px; flex: 1 1 180px; }
+  .document-controls button { flex: 0 0 auto; }
+}
+
+/* Escritorios de poca altura: conserva visibles las cuatro acciones. */
+@media (min-width:1201px) and (max-height:820px) {
+  .inventory-content { padding-top: 10px; padding-bottom: 10px; }
+  .inventory-content .inventory-intro { margin-bottom: 8px; padding-block: 13px; }
+  .inventory-content .inventory-heading h2 { font-size: 27px; }
+  .inventory-content .inventory-metrics { margin-bottom: 8px; }
+  .inventory-content .inventory-metrics .metric-card { min-height: 88px; padding-block: 10px; }
+  .inventory-content .inventory-layout > .detail-column { display: block; }
+  .inventory-content .activity-card { display: none; }
+  .inventory-content .machine-detail { display: flex; height: 100%; flex-direction: column; overflow: hidden; padding: 9px 11px; }
+  .inventory-content .detail-head .asset-code { width: 36px; height: 36px; }
+  .inventory-content .detail-head h3 { font-size: 17px; }
+  .inventory-content .detail-head span { font-size: 11px; line-height: 1.15; }
+  .inventory-content .detail-signal-grid { margin: 4px 0; }
+  .inventory-content .detail-signal-grid .detail-score,
+  .inventory-content .detail-signal-grid .service-state-banner { padding: 5px 7px; }
+  .inventory-content .detail-signal-grid .detail-score > div:last-child > span { display: -webkit-box; overflow: hidden; font-size: 10px; line-height: 1.15; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .inventory-content .detail-stats { gap: 3px; padding-bottom: 3px; }
+  .inventory-content .detail-stats div { padding: 3px 6px; }
+  .inventory-content .detail-stats span { font-size: 8px; }
+  .inventory-content .detail-stats strong { margin-top: 1px; font-size: 11px; }
+  .inventory-content .next-task { padding-top: 3px; }
+  .inventory-content .task-heading { margin-bottom: 2px; }
+  .inventory-content .next-task > strong { font-size: 12px; line-height: 1.15; }
+  .inventory-content .next-task > p { display: none; }
+  .inventory-content .task-progress { margin-top: 2px; }
+  .inventory-content .math-strip { display: none; }
+  .inventory-content .detail-actions { margin-top: auto; padding-top: 5px; }
+  .inventory-content .detail-actions.detail-actions-four button { height: 32px; font-size: 10px; }
+}
+
+@media (max-width:680px) {
+  .reading-form-scroll { padding: 16px 15px 0; }
+  .reading-dialog-actions { margin: 0!important; }
+  .document-dialog { max-height: calc(100dvh - 16px); }
+}
+
+@media (max-width:760px) {
+  .document-table .document-row > td:nth-child(5) { display:flex!important; grid-column:1; grid-row:2; align-items:center; padding:0 0 10px 54px; }
+  .document-table .document-row > td:nth-child(6) { display:flex!important; grid-column:2; grid-row:1 / span 2; align-self:center; }
+  .document-table .document-row > td.document-main { display:flex!important; grid-column:1; grid-row:1; }
 }

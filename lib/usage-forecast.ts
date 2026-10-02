@@ -12,6 +12,7 @@ import type { MeterReading } from '@/lib/meter-readings';
 
 const DAY_MS = 86_400_000;
 const MIN_SPAN_DAYS = 1;
+const MAX_BASE_AGE_DAYS = 365 * 2;
 
 const MONTHS: Record<string, number> = {
   ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dic: 11,
@@ -63,7 +64,8 @@ export function estimateDailyUsage(
     const last = dated[dated.length - 1];
     const spanDays = (last.time - first.time) / DAY_MS;
     const addedHours = last.currentHours - first.previousHours;
-    if (spanDays >= MIN_SPAN_DAYS && addedHours > 0) {
+    const baseAgeDays = (now.getTime() - last.time) / DAY_MS;
+    if (spanDays >= MIN_SPAN_DAYS && addedHours > 0 && baseAgeDays >= 0 && baseAgeDays <= MAX_BASE_AGE_DAYS) {
       return { hoursPerDay: addedHours / spanDays, basis: 'lecturas', spanDays };
     }
   }
@@ -73,7 +75,7 @@ export function estimateDailyUsage(
   const usedHours = machine.hours - machine.lastServiceHours;
   if (serviceDate && usedHours > 0) {
     const spanDays = (now.getTime() - serviceDate.getTime()) / DAY_MS;
-    if (spanDays >= MIN_SPAN_DAYS) {
+    if (spanDays >= MIN_SPAN_DAYS && spanDays <= MAX_BASE_AGE_DAYS) {
       return { hoursPerDay: usedHours / spanDays, basis: 'ultimo-servicio', spanDays };
     }
   }
@@ -83,7 +85,16 @@ export function estimateDailyUsage(
 export type ServiceForecast =
   | { kind: 'due' }
   | { kind: 'unknown' }
-  | { kind: 'date'; date: Date; days: number; rate: UsageRate };
+  | { kind: 'date'; date: Date; days: number; rate: UsageRate }
+  | { kind: 'long-term'; days: number; rate: UsageRate };
+
+export function formatForecastDate(date: Date, now: Date = new Date()) {
+  return new Intl.DateTimeFormat('es-CO', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}),
+  }).format(date);
+}
 
 export function forecastNextService(
   remainingHours: number,
@@ -93,5 +104,6 @@ export function forecastNextService(
   if (remainingHours <= 0) return { kind: 'due' };
   if (!rate || rate.hoursPerDay <= 0) return { kind: 'unknown' };
   const days = remainingHours / rate.hoursPerDay;
+  if (days > 365) return { kind: 'long-term', days, rate };
   return { kind: 'date', days, rate, date: new Date(now.getTime() + days * DAY_MS) };
 }

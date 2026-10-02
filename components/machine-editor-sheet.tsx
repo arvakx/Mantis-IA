@@ -14,6 +14,7 @@ import {
   Save,
   ShieldCheck,
   Tag,
+  Trash2,
   Wrench,
 } from 'lucide-react';
 
@@ -33,11 +34,23 @@ import {
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   calculateMachineStatus,
   formatHours,
   type DataStatus,
   type Machine,
 } from '@/lib/machines';
+import { formatMaintenanceDay } from '@/lib/maintenance-records';
+import { parseSpanishDate } from '@/lib/usage-forecast';
 
 type EditorMode = 'create' | 'edit';
 
@@ -48,6 +61,9 @@ type MachineEditorSheetProps = {
   existingIds: string[];
   onOpenChange: (open: boolean) => void;
   onSave: (machine: Machine) => void;
+  canDelete?: boolean;
+  onDelete?: () => void;
+  onRegisterReading?: () => void;
 };
 
 type FormState = {
@@ -81,7 +97,7 @@ const blankForm: FormState = {
   hours: '0',
   lastServiceHours: '0',
   maintenanceInterval: '500',
-  lastService: 'Sin servicio registrado',
+  lastService: '',
   nextTask: '',
   function: '',
   operatingContext: '',
@@ -91,6 +107,10 @@ const blankForm: FormState = {
 };
 
 function machineToForm(machine: Machine): FormState {
+  const serviceDate = parseSpanishDate(machine.lastService);
+  const dateValue = serviceDate
+    ? `${serviceDate.getFullYear()}-${String(serviceDate.getMonth() + 1).padStart(2, '0')}-${String(serviceDate.getDate()).padStart(2, '0')}`
+    : '';
   return {
     id: machine.id,
     name: machine.name,
@@ -102,7 +122,7 @@ function machineToForm(machine: Machine): FormState {
     hours: String(machine.hours),
     lastServiceHours: String(machine.lastServiceHours),
     maintenanceInterval: String(machine.maintenanceInterval),
-    lastService: machine.lastService,
+    lastService: dateValue,
     nextTask: machine.nextTask,
     function: machine.function,
     operatingContext: machine.operatingContext,
@@ -119,9 +139,13 @@ export function MachineEditorSheet({
   existingIds,
   onOpenChange,
   onSave,
+  canDelete = false,
+  onDelete,
+  onRegisterReading,
 }: MachineEditorSheetProps) {
   const [form, setForm] = useState<FormState>(() => mode === 'edit' && machine ? machineToForm(machine) : { ...blankForm });
   const [error, setError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const previewHours = Number(form.hours);
   const previewLastServiceHours = Number(form.lastServiceHours);
   const previewInterval = Number(form.maintenanceInterval);
@@ -184,9 +208,13 @@ export function MachineEditorSheet({
 
     const status = calculateMachineStatus(hours, lastServiceHours, maintenanceInterval);
     const previousHealth = mode === 'edit' && machine ? machine.health : 88;
+    const lastService = form.lastService
+      ? formatMaintenanceDay(new Date(`${form.lastService}T12:00:00`).toISOString())
+      : 'Sin servicio registrado';
 
     onSave({
       id,
+      origin: machine?.origin ?? 'user',
       name: form.name.trim(),
       type: form.type.trim(),
       manufacturer: form.manufacturer.trim(),
@@ -198,7 +226,7 @@ export function MachineEditorSheet({
       maintenanceInterval,
       health: previousHealth,
       status,
-      lastService: mode === 'edit' && machine ? machine.lastService : form.lastService.trim() || 'Sin servicio registrado',
+      lastService,
       nextTask: form.nextTask.trim(),
       function: form.function.trim(),
       operatingContext: form.operatingContext.trim(),
@@ -235,7 +263,7 @@ export function MachineEditorSheet({
                 <label className="form-field validation-required" htmlFor="asset-manufacturer"><span><Factory /> Fabricante o marca <em>POR VERIFICAR</em></span><Input id="asset-manufacturer" value={form.manufacturer} onChange={(event) => update('manufacturer', event.target.value)} placeholder="Ej. Siemens" /><small>Confirmar directamente en la placa o el manual técnico.</small></label>
                 <label className="form-field validation-required" htmlFor="asset-model"><span><Tag /> Modelo <em>POR VERIFICAR</em></span><Input id="asset-model" value={form.model} onChange={(event) => update('model', event.target.value)} placeholder="Ej. 1LE1" /><small>Confirmar en la placa o el manual; no confundir con el tipo general del equipo.</small></label>
                 <label className="form-field form-span-two" htmlFor="asset-serial"><span><Hash /> Número de serie</span><Input id="asset-serial" value={form.serialNumber} onChange={(event) => update('serialNumber', event.target.value)} placeholder="Ej. SN-2026-004" /><small>Regístralo si está disponible y legible en la placa.</small></label>
-                <label className="form-field" htmlFor="asset-hours"><span><Activity /> Horas actuales <em className="required-mark" aria-hidden="true">*</em></span>{mode === 'edit' && <small>Para actualizarlas, usa «Lectura».</small>}<Input id="asset-hours" disabled={mode === 'edit'} title="Actualiza este contador desde Lectura." type="number" min="0" step="0.1" value={form.hours} onChange={(event) => update('hours', event.target.value)} /></label>
+                <label className="form-field" htmlFor="asset-hours"><span><Activity /> Horas actuales <em className="required-mark" aria-hidden="true">*</em></span>{mode === 'edit' && <small>Este valor conserva trazabilidad: actualízalo mediante una lectura.</small>}<Input id="asset-hours" disabled={mode === 'edit'} title="Actualiza este contador desde Lectura." type="number" min="0" step="0.1" value={form.hours} onChange={(event) => update('hours', event.target.value)} />{mode === 'edit' && onRegisterReading && <Button type="button" size="sm" variant="outline" className="editor-inline-action" onClick={onRegisterReading}><Activity data-icon="inline-start" /> Actualizar horómetro</Button>}</label>
                 <label className="form-field" htmlFor="asset-last-service-hours"><span><ClipboardCheck /> Horas en último servicio <em className="required-mark" aria-hidden="true">*</em></span>{mode === 'edit' && <small>Para registrar una intervención, usa «Servicio».</small>}<Input id="asset-last-service-hours" disabled={mode === 'edit'} title="Registra el mantenimiento desde Servicio." type="number" min="0" step="0.1" value={form.lastServiceHours} onChange={(event) => update('lastServiceHours', event.target.value)} /></label>
                 <label className="form-field" htmlFor="asset-interval"><span><Wrench /> Intervalo preventivo <em className="required-mark" aria-hidden="true">*</em></span><Input id="asset-interval" type="number" min="1" step="1" value={form.maintenanceInterval} onChange={(event) => update('maintenanceInterval', event.target.value)} /><small>Cantidad de horas entre un mantenimiento y el siguiente.</small></label>
                 <div className={`service-calculation form-span-three ${previewDelta <= 0 ? 'service-calculation-overdue' : ''}`}><div><span>PRÓXIMO SERVICIO CALCULADO</span><strong>{previewIsValid ? `${formatHours(previewNextService)} h` : 'Completa los contadores'}</strong></div>{previewIsValid && <p>{previewDelta <= 0 ? `${formatHours(Math.abs(previewDelta))} h vencidas` : `${formatHours(previewDelta)} h restantes`}<small>Último servicio ({formatHours(previewLastServiceHours)} h) + intervalo ({formatHours(previewInterval)} h)</small></p>}</div>
@@ -256,7 +284,7 @@ export function MachineEditorSheet({
               <div className="form-section-head"><span>03</span><div><h3>Plan y evidencia</h3><p>Qué se hará y de dónde proviene la información.</p></div></div>
               <div className="form-grid">
                 <label className="form-field form-span-two" htmlFor="asset-task"><span><Wrench /> Próxima tarea preventiva <em className="required-mark" aria-hidden="true">*</em></span><Input id="asset-task" value={form.nextTask} onChange={(event) => update('nextTask', event.target.value)} placeholder="Ej. Revisar lubricación y alineación" /></label>
-                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Último servicio</span><Input id="asset-last-service" disabled={mode === 'edit'} value={form.lastService} onChange={(event) => update('lastService', event.target.value)} placeholder="Ej. 09 sep 2026" /></label>
+                <label className="form-field" htmlFor="asset-last-service"><span><ClipboardCheck /> Fecha del último servicio</span><Input id="asset-last-service" type="date" value={form.lastService} onChange={(event) => update('lastService', event.target.value)} /><small>Los datos antiguos se convierten automáticamente al formato de fecha.</small></label>
                 <label className="form-field validation-required" htmlFor="asset-source"><span><Database /> Fuente del dato <em>REQUERIDA PARA VALIDAR</em></span><Input id="asset-source" value={form.source} onChange={(event) => update('source', event.target.value)} placeholder="Manual técnico, medición, historial o revisión del técnico" /><small>Identifica de dónde salió la información para que pueda comprobarse.</small></label>
                 <label className="form-field" htmlFor="asset-validation"><span><CheckCircle2 /> Estado de validación de los datos</span><NativeSelect id="asset-validation" className="form-native-select" value={form.dataStatus} onChange={(event) => update('dataStatus', event.target.value as DataStatus)}><NativeSelectOption value="Demostrativo">Demostrativo · solo prueba</NativeSelectOption><NativeSelectOption value="Pendiente de validación">Pendiente · requiere evidencia técnica</NativeSelectOption><NativeSelectOption value="Validado">Validado · fuente y revisión confirmadas</NativeSelectOption></NativeSelect><small className="validation-select-help">“Vencida” pertenece al estado de mantenimiento, no a la validez técnica de los datos.</small></label>
               </div>
@@ -268,9 +296,10 @@ export function MachineEditorSheet({
 
           <div className="editor-actions">
             <div><ShieldCheck /><span>Los cambios quedarán guardados en este dispositivo.</span></div>
-            <div><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button><Button type="submit"><Save data-icon="inline-start" /> {mode === 'create' ? 'Registrar activo' : 'Guardar cambios'}</Button></div>
+            <div>{mode === 'edit' && canDelete && <Button type="button" variant="outline" className="destructive-outline" onClick={() => setDeleteOpen(true)}><Trash2 data-icon="inline-start" /> Eliminar</Button>}<Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button><Button type="submit"><Save data-icon="inline-start" /> {mode === 'create' ? 'Registrar activo' : 'Guardar cambios'}</Button></div>
           </div>
         </form>
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>¿Eliminar {machine?.id}?</AlertDialogTitle><AlertDialogDescription>Se eliminarán también sus lecturas, mantenimientos, casos RCM y documentos. Esta acción no afecta los activos incluidos de fábrica.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={onDelete}>Eliminar activo y registros</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       </SheetContent>
     </Sheet>
   );

@@ -32,9 +32,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { formatHours, type DataStatus, type Machine } from '@/lib/machines';
 import type { MeterReading } from '@/lib/meter-readings';
+import { parseSpanishDate } from '@/lib/usage-forecast';
 
 type MeterReadingDialogProps = {
   machine: Machine;
+  readings: readonly MeterReading[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (reading: MeterReading) => void;
@@ -60,17 +62,33 @@ function getInitialForm(machine: Machine): ReadingForm {
 
 export function MeterReadingDialog({
   machine,
+  readings,
   open,
   onOpenChange,
   onSave,
 }: MeterReadingDialogProps) {
   const [form, setForm] = useState<ReadingForm>(() => getInitialForm(machine));
   const [error, setError] = useState<string | null>(null);
+  const [implausibleConfirmed, setImplausibleConfirmed] = useState(false);
+  const [validationNow] = useState(() => Date.now());
   const nextHours = Number(form.currentHours);
   const difference = Number.isFinite(nextHours) ? nextHours - machine.hours : 0;
+  const latestReadingTime = readings
+    .map((reading) => Date.parse(reading.recordedAt))
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a)[0];
+  const serviceDate = parseSpanishDate(machine.lastService)?.getTime();
+  const usageBaseTime = latestReadingTime ?? serviceDate;
+  const availableOperatingHours = usageBaseTime
+    ? Math.max(0, (validationNow - usageBaseTime) / 3_600_000)
+    : null;
+  const implausibleIncrease = difference > 0
+    && availableOperatingHours !== null
+    && difference > availableOperatingHours + 0.1;
 
   function update<Key extends keyof ReadingForm>(key: Key, value: ReadingForm[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
+    if (key === 'currentHours') setImplausibleConfirmed(false);
     setError(null);
   }
 
@@ -83,6 +101,10 @@ export function MeterReadingDialog({
     }
     if (!form.responsible.trim() || !form.source.trim()) {
       setError('Registra quién tomó la lectura y de dónde proviene el dato.');
+      return;
+    }
+    if (implausibleIncrease && !implausibleConfirmed) {
+      setError('El aumento supera 24 horas por cada día transcurrido. Confirma expresamente la lectura antes de guardarla.');
       return;
     }
 
@@ -117,6 +139,7 @@ export function MeterReadingDialog({
         </DialogHeader>
 
         <form className="reading-form" onSubmit={submit}>
+          <div className="reading-form-scroll">
           <div className="reading-counter-flow" aria-label="Cambio calculado en el horómetro">
             <div><span>LECTURA ANTERIOR</span><strong>{formatHours(machine.hours)} h</strong></div>
             <ArrowRight />
@@ -133,6 +156,8 @@ export function MeterReadingDialog({
           </div>
 
           {error && <div className="reading-error" role="alert"><AlertTriangle /> {error}</div>}
+          {implausibleIncrease && <label className="reading-plausibility-warning" htmlFor="reading-plausibility-confirm"><input id="reading-plausibility-confirm" type="checkbox" checked={implausibleConfirmed} onChange={(event) => { setImplausibleConfirmed(event.target.checked); setError(null); }} /><AlertTriangle /><span><strong>Incremento fuera del rango posible</strong>Desde la última base transcurrieron aproximadamente {Math.max(0.1, availableOperatingHours ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 1 })} horas, pero intentas sumar {formatHours(difference)} h. Verifica el horómetro y confirma si el dato es correcto.</span></label>}
+          </div>
 
           <DialogFooter className="reading-dialog-actions">
             <div><CheckCircle2 /><span>Se guardarán fecha, hora, valor anterior y valor nuevo.</span></div>

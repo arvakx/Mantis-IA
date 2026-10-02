@@ -97,7 +97,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
         <div className="auth-grid" aria-hidden="true" />
 
         <div className="auth-brand">
-          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} priority /><i /></div>
+          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-logo-96.png" alt="" width={44} height={44} priority /><i /></div>
           <div><strong>Mantis</strong><span>Gestión visual de mantenimiento</span></div>
         </div>
 
@@ -126,7 +126,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
       <section className="auth-entry">
         <div className="auth-mobile-brand">
-          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-precision-arm.png" alt="" width={44} height={44} /><i /></div>
+          <div className="auth-brand-mark" aria-hidden="true"><Image src="/mantis-logo-96.png" alt="" width={44} height={44} /><i /></div>
           <strong>Mantis</strong>
         </div>
 

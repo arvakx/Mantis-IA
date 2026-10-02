@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type SyntheticEvent } from 'react';
-import { CheckCircle2, Clock3, Eye, FileCheck2, FileText, FolderOpen, Plus, Search, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
+import { CheckCircle2, Clock3, Eye, FileCheck2, FileText, FolderOpen, Plus, Search, ShieldAlert, ShieldCheck, Trash2, Upload } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,11 +18,12 @@ type DocumentLibraryProps = {
   initialMachineId?: string;
   onSave: (document: AssetDocument) => void;
   onUpdate: (document: AssetDocument) => void;
+  onDelete: (documentId: string) => void;
 };
 
 const categories: Array<'Todas' | DocumentCategory> = ['Todas', 'Manual técnico', 'Ficha técnica', 'Orden de trabajo', 'Evidencia', 'Seguridad', 'Certificado'];
 
-export function DocumentLibrary({ documents, machines, initialMachineId, onSave, onUpdate }: DocumentLibraryProps) {
+export function DocumentLibrary({ documents, machines, initialMachineId, onSave, onUpdate, onDelete }: DocumentLibraryProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<(typeof categories)[number]>('Todas');
   const [machineId, setMachineId] = useState(initialMachineId ?? 'Todas');
@@ -194,6 +195,10 @@ export function DocumentLibrary({ documents, machines, initialMachineId, onSave,
             {reviewing.status === 'Vigente' && reviewing.validatedBy && <div className="document-already-valid"><CheckCircle2 /><span>Validado por <strong>{reviewing.validatedBy}</strong>{reviewing.validatedAt ? ` el ${formatDocumentDate(reviewing.validatedAt)}` : ''}. Puedes corregir el responsable o la nota sin perder la trazabilidad.</span></div>}
             {reviewing.validationHistory && reviewing.validationHistory.length > 0 && <details className="document-validation-history"><summary>Ver historial de validación ({reviewing.validationHistory.length})</summary>{reviewing.validationHistory.slice().reverse().map((entry, index) => <div key={`${entry.at}-${index}`}><strong>{entry.action}</strong><span>{entry.responsible} · {formatDocumentDate(entry.at)}</span>{entry.note && <small>{entry.note}</small>}</div>)}</details>}
             <DialogFooter className="document-dialog-footer document-review-footer">
+              <AlertDialog>
+                <AlertDialogTrigger render={<Button type="button" variant="outline" className="destructive-outline" />}><Trash2 data-icon="inline-start" /> Eliminar</AlertDialogTrigger>
+                <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>¿Eliminar este documento?</AlertDialogTitle><AlertDialogDescription>Se eliminarán la referencia, su validación y su historial. El activo vinculado permanecerá intacto.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={() => { onDelete(reviewing.id); setReviewing(null); }}>Eliminar documento</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+              </AlertDialog>
               {reviewing.status === 'Vigente' && <AlertDialog>
                 <AlertDialogTrigger render={<Button type="button" variant="outline" className="document-reopen-trigger" />}>Reabrir validación</AlertDialogTrigger>
                 <AlertDialogContent>

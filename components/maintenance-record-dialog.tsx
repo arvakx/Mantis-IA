@@ -44,6 +44,7 @@ import type { CorrectionReason, MaintenanceRecord, MaintenanceType } from '@/lib
 
 type MaintenanceRecordDialogProps = {
   machine: Machine;
+  maintenanceRecords: readonly MaintenanceRecord[];
   correctableRecord?: MaintenanceRecord;
   correctionMinimumHours?: number;
   open: boolean;
@@ -88,6 +89,7 @@ function getInitialForm(machine: Machine): MaintenanceForm {
 
 export function MaintenanceRecordDialog({
   machine,
+  maintenanceRecords,
   correctableRecord,
   correctionMinimumHours = machine.lastServiceHours,
   open,
@@ -96,8 +98,25 @@ export function MaintenanceRecordDialog({
 }: MaintenanceRecordDialogProps) {
   const [form, setForm] = useState<MaintenanceForm>(() => getInitialForm(machine));
   const [error, setError] = useState<string | null>(null);
+  const [validationNow] = useState(() => Date.now());
   const [correction, setCorrection] = useState({ responsible: '', reason: '' });
   const serviceHours = Number(form.serviceHours);
+  const performedAtValue = new Date(form.performedAt);
+  const minimumDate = maintenanceRecords
+    .filter((record) => record.id !== correctableRecord?.id)
+    .map((record) => new Date(record.performedAt))
+    .filter((date) => !Number.isNaN(date.getTime()))
+    .sort((a, b) => b.getTime() - a.getTime())[0] ?? new Date(2000, 0, 1);
+  const absoluteMinimumDate = minimumDate.getTime() < new Date(2000, 0, 1).getTime()
+    ? new Date(2000, 0, 1)
+    : minimumDate;
+  const dateValidationMessage = Number.isNaN(performedAtValue.getTime())
+    ? 'Escribe una fecha y hora válidas.'
+    : performedAtValue.getTime() < absoluteMinimumDate.getTime()
+      ? `No puede ser anterior al ${new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(absoluteMinimumDate)}.`
+      : performedAtValue.getTime() > validationNow + 5 * 60_000
+        ? 'La fecha no puede estar en el futuro.'
+        : null;
   const isCorrectingLatestRecord = Boolean(
     correctableRecord
     && correctableRecord.resetsPreventivePlan
@@ -154,8 +173,9 @@ export function MaintenanceRecordDialog({
       setError(`Las horas del servicio deben estar entre ${formatHours(minimumAllowedHours)} h y ${formatHours(machine.hours)} h.`);
       return;
     }
-    if (Number.isNaN(performedAt.getTime()) || performedAt.getTime() > Date.now() + 5 * 60_000) {
-      setError('Registra una fecha válida que no esté en el futuro.');
+    if (dateValidationMessage) {
+      setError(dateValidationMessage);
+      document.getElementById('maintenance-date')?.focus();
       return;
     }
 
@@ -208,7 +228,7 @@ export function MaintenanceRecordDialog({
 
           <div className="maintenance-form-grid">
             <label className="form-field" htmlFor="maintenance-type"><span><Wrench /> Tipo de intervención</span><NativeSelect id="maintenance-type" className="form-native-select" value={form.maintenanceType} onChange={(event) => changeMaintenanceType(event.target.value as MaintenanceType)}><NativeSelectOption value="Preventivo">Preventivo</NativeSelectOption><NativeSelectOption value="Correctivo">Correctivo</NativeSelectOption><NativeSelectOption value="Inspección">Inspección</NativeSelectOption></NativeSelect><small>El tipo no determina por sí solo si se reinicia el plan.</small></label>
-            <label className="form-field" htmlFor="maintenance-date"><span><CalendarDays /> Fecha y hora de ejecución</span><Input id="maintenance-date" type="datetime-local" max={toLocalDateTimeValue(new Date())} value={form.performedAt} onChange={(event) => update('performedAt', event.target.value)} /></label>
+            <label className="form-field" htmlFor="maintenance-date"><span><CalendarDays /> Fecha y hora de ejecución</span><Input id="maintenance-date" type="datetime-local" min={toLocalDateTimeValue(absoluteMinimumDate)} max={toLocalDateTimeValue(new Date())} value={form.performedAt} aria-invalid={Boolean(dateValidationMessage)} aria-describedby="maintenance-date-error" onInput={(event) => update('performedAt', (event.target as HTMLInputElement).value)} />{dateValidationMessage && <small id="maintenance-date-error" className="field-error" role="alert">{dateValidationMessage}</small>}</label>
             <label className="form-field" htmlFor="maintenance-hours">
               <span><Gauge /> Horas al realizar el servicio</span>
               <Input id="maintenance-hours" type="number" min={correctableRecord ? correctionMinimumHours : machine.lastServiceHours} max={machine.hours} step="0.1" value={form.serviceHours} aria-invalid={!serviceHoursAreValid} aria-describedby="maintenance-hours-help" onChange={(event) => update('serviceHours', event.target.value)} />

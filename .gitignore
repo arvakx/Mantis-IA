@@ -36,6 +36,8 @@ tmp/
 temp/
 .site-scaffold/
 .codex-build/
+.artifact-build/
+Claude outputs/
 
 # Editors and operating systems
 .idea/

@@ -24,12 +24,26 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://mantis-ia-gabo.juancalderonx.chatgpt.site'),
   title: 'Mantis | Gestión de mantenimiento',
   description:
     'Plataforma visual para planificar y documentar el mantenimiento preventivo de maquinaria.',
   icons: {
-    icon: '/mantis-precision-arm.png',
-    shortcut: '/mantis-precision-arm.png',
+    icon: '/mantis-logo-96.png',
+    shortcut: '/mantis-logo-96.png',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'es_CO',
+    title: 'Mantis | Gestión visual de mantenimiento',
+    description: 'Prototipo para agilizar el inventario, el registro y la trazabilidad del mantenimiento preventivo.',
+    images: [{ url: '/mantis-og-1200x630.jpg', width: 1200, height: 630, alt: 'Mantis, gestión visual de mantenimiento' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Mantis | Gestión visual de mantenimiento',
+    description: 'Inventario, mantenimiento preventivo y trazabilidad en una sola interfaz.',
+    images: ['/mantis-og-1200x630.jpg'],
   },
 };
 
