@@ -1,12 +1,12 @@
 # Mantis
 
-Sistema inteligente de apoyo al mantenimiento preventivo de maquinaria mediante inteligencia artificial.
+Prototipo digital para agilizar la gestión y trazabilidad del mantenimiento preventivo de maquinaria.
 
 Mantis busca centralizar la información de las máquinas, automatizar la planificación de mantenimientos y facilitar la interpretación de historiales y documentación técnica. Su propósito es agilizar la identificación de prioridades y la toma de decisiones trazables, sin reemplazar al personal técnico ni afirmar predicciones que no hayan sido validadas.
 
 ## Objetivo del proyecto
 
-Evaluar en qué medida una plataforma digital asistida por IA puede mejorar el tiempo y la precisión de tareas de mantenimiento preventivo frente a métodos de registro convencionales.
+Evaluar en qué medida una plataforma digital puede mejorar el tiempo y la precisión de tareas de mantenimiento preventivo frente a métodos de registro convencionales basados en hojas de cálculo.
 
 ## Alcance inicial
 
@@ -15,10 +15,9 @@ Evaluar en qué medida una plataforma digital asistida por IA puede mejorar el t
 - Planes y alertas de mantenimiento preventivo.
 - Historial de intervenciones y fallas.
 - Identificación de máquinas mediante códigos QR.
-- Agente de IA conectado con los datos del sistema.
-- Consulta de manuales técnicos con fuentes verificables.
+- Biblioteca de referencias documentales con procedencia y validación trazables.
 - Acciones controladas y confirmadas por el usuario.
-- Validación experimental: método manual, plataforma y plataforma con IA.
+- Validación experimental pareada: Office frente a Mantis.
 
 ## Estado
 
@@ -31,7 +30,7 @@ La versión actual incluye:
 - Métricas del tablero conectadas al inventario: cada tarjeta abre el conjunto correspondiente y la validación se calcula desde los datos, sin porcentajes ficticios.
 - Vista independiente de Máquinas con inventario completo, búsqueda por código, nombre, fabricante, modelo o serie, filtros, selección, detalle contextual y acceso al registro de activos.
 - Escena industrial original para contextualizar el laboratorio sin representar una máquina real de la USTA.
-- Cinco máquinas de demostración con estados y prioridades.
+- Siete máquinas de demostración y dos escenarios experimentales reproducibles con doce activos cada uno.
 - Filtros y ficha central del activo con función, contexto operativo, condición y plan preventivo.
 - El indicador visual de condición permanece identificado como demostrativo y no validado; no interviene en la prioridad ni se presenta como diagnóstico.
 - Estado visible de la evidencia: datos demostrativos, borradores y campos aún por validar durante el experimento o mediante revisión experta.

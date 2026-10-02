@@ -91,7 +91,7 @@ const MAINTENANCE_STORAGE_KEY = 'mantis-ia-maintenance-records-v1';
 const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 const EXPERIMENT_PARTICIPANT_CODES = Array.from({ length: 10 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`);
-// Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
+// Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una función real.
 const AI_FEATURES_ENABLED = false;
 const EXPERIMENT_RESET_CODE = 'MANTIS';
 
@@ -256,14 +256,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    try {
-      const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
-      const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
-      if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
-      if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
-    } catch {
-      setNotice('El control experimental inició sin recuperar sesiones anteriores.');
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
+        const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
+        if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
+        if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+      } catch {
+        setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -780,7 +783,7 @@ export default function Home() {
 
       {storageError && <div className="storage-error" role="alert"><strong>{storageError}</strong><Button onClick={() => setBackupOpen(true)}>Abrir respaldo</Button></div>}
       {notice && !storageError && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
-      {experimentModeEnabled && activeExperiment && <ExperimentRunner session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
+      {experimentModeEnabled && activeExperiment && <ExperimentRunner key={`${activeExperiment.id}-${activeExperiment.currentTaskIndex}`} session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
       <BackupDialog key={String(backupOpen)} open={backupOpen} onOpenChange={setBackupOpen} data={data} ready={storageReady} blocked={storageBlocked} onRestore={restoreData} onExportOriginal={exportOriginal} onUndo={() => { const raw = window.localStorage.getItem(RECOVERY_KEY); if (!raw) throw new Error('No hay copia previa a una restauración.'); return parseBackup(raw); }} />
 
       <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
@@ -799,12 +802,12 @@ export default function Home() {
             })}
           </fieldset>
           <div className="experiment-participant-fields">
-            <label><span>Código del participante</span><select value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value)}><option value="">Seleccionar</option>{EXPERIMENT_PARTICIPANT_CODES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
-            <label><span>Fase</span><select value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
-            <label><span>Perfil</span><Input value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
+            <label htmlFor="experiment-participant"><span>Código del participante</span><select id="experiment-participant" value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value)}><option value="">Seleccionar</option>{EXPERIMENT_PARTICIPANT_CODES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+            <label htmlFor="experiment-phase"><span>Fase</span><select id="experiment-phase" value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
+            <label htmlFor="experiment-profile"><span>Perfil</span><Input id="experiment-profile" value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
           </div>
           <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
-            <div><span>01</span><p><strong>Prioridad inicial</strong><small>{experimentScenarios[experimentScenarioId].priorityMachineId} vencido por {experimentScenarios[experimentScenarioId].overdueHours} h</small></p></div>
+            <div><span>01</span><p><strong>Prioridad por identificar</strong><small>Una máquina vencida que el participante deberá localizar sin recibir pistas</small></p></div>
             <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
             <div><span>03</span><p><strong>Doce máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
           </div>
