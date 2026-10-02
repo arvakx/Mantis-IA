@@ -3236,6 +3236,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .inventory-content .detail-actions.detail-actions-four button { height: 32px; font-size: 10px; }
 }
 
+@media (min-width:1201px) and (max-height:800px) {
+  .inventory-content .machine-detail { padding-block: 6px; }
+  .inventory-content .detail-signal-grid { margin-block: 2px; }
+  .inventory-content .detail-signal-grid .detail-score,
+  .inventory-content .detail-signal-grid .service-state-banner { padding-block: 3px; }
+  .inventory-content .detail-stats { padding-bottom: 1px; }
+  .inventory-content .detail-stats div { padding-block: 2px; }
+  .inventory-content .next-task { padding-top: 0; }
+  .inventory-content .task-heading { margin-bottom: 0; }
+  .inventory-content .task-progress { margin-top: 1px; }
+  .inventory-content .math-strip { margin-top: 2px; }
+  .inventory-content .math-strip summary { min-height: 26px; padding-block: 2px; }
+  .inventory-content .detail-actions { padding-top: 3px; }
+}
+
 @media (min-width:1201px) and (max-width:1600px) {
   .inventory-metrics .metric-copy { padding-right: 52px; }
   .inventory-metrics .metric-card p { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -3243,7 +3258,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 @media (min-width:1201px) and (max-width:1400px) {
   .inventory-metrics .metric-copy { padding-right: 42px; }
-  .inventory-metrics .metric-card p { display: -webkit-box; overflow: hidden; line-height: 1.15; text-overflow: clip; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .inventory-metrics .metric-card p { display: -webkit-box; min-height: 27.6px; overflow: hidden; line-height: 1.15; text-overflow: clip; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 
 @media (max-width:680px) {
