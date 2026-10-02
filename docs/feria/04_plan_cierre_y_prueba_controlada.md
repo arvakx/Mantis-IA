@@ -10,7 +10,7 @@ La IA aún no está integrada ni evaluada. No se incluye como condición del exp
 
 ## Preparación
 
-1. Preparar dos escenarios equivalentes A y B con tres activos cada uno: uno vencido, uno próximo y uno con margen. Etiquetar todos los archivos como sintéticos.
+1. Preparar dos escenarios equivalentes A y B con doce activos cada uno: uno vencido y once vigentes con distintos márgenes. Etiquetar todos los archivos como sintéticos.
 2. Usar en ambos medios los mismos campos, información, fuentes y respuestas correctas. Office debe permitir buscar y guardar de forma razonable, sin dificultades artificiales.
 3. Escenario A: compresor a 2.547 h; último servicio 2.000 h; intervalo 500 h. Servicio ejecutado a 2.500 h. Respuesta: 47 h de retraso inicial; próximo servicio 3.000 h; 453 h restantes después del registro.
 4. Escenario B: equipo a 1.840 h; último servicio 1.500 h; intervalo 300 h. Servicio ejecutado a 1.800 h. Respuesta: 40 h de retraso inicial; próximo servicio 2.100 h; 260 h restantes después del registro.

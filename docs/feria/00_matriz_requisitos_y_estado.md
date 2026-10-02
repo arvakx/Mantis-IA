@@ -1,24 +1,24 @@
 # Matriz de requisitos y estado de Mantis para la feria
 
-**Fecha de corte:** 17 de septiembre de 2026  
+**Fecha de corte:** 1 de octubre de 2026
 **Entrega máxima indicada por el reglamento:** 10 de octubre de 2026  
 **Propósito:** controlar los cuatro documentos oficiales, evitar contradicciones y distinguir lo que ya puede cerrarse de lo que depende del experimento.
 
 ## Conclusión ejecutiva
 
-Mantis está bien alineado con la feria y ya cuenta con un prototipo demostrable, un caso de uso reproducible, un protocolo experimental y una hoja automática para resultados. La construcción del software está más avanzada que la documentación científica. El cuello de botella actual es ejecutar el experimento Office frente a Mantis y obtener evidencia real.
+Mantis ya cuenta con un prototipo público y estable, un caso de uso reproducible, una prueba piloto y una prueba definitiva de Office frente a Mantis, resultados gráficos, informe final y póster A2. El software y la documentación científica están cerrados para la entrega de feria. El trabajo restante depende del equipo: verificar los datos de autoría, grabar y publicar el video, insertar su QR en el póster y realizar el envío.
 
-La documentación puede avanzarse en problema, objetivos, alcance, metodología, implementación y limitaciones. No deben cerrarse todavía los resultados, las conclusiones, las recomendaciones, los dos resúmenes ni el QR del póster.
+La prueba definitiva incluyó cinco participantes distintos a los tres del piloto. El promedio fue de 268,32 segundos con Office y 150,55 segundos con Mantis, una reducción descriptiva de 43,89 %. Mantis fue más rápido en cuatro de cinco casos y se observaron dos errores con Office y uno con Mantis. Estos datos son evidencia preliminar y deben presentarse con sus limitaciones: muestra pequeña, datos simulados y mismo orden Office → Mantis.
 
 ## Estado por entregable
 
 | Entregable | Requisito oficial principal | Estado estimado | Ya disponible | Pendiente crítico |
 |---|---|---:|---|---|
-| Inscripción y reglamento | Máximo tres estudiantes, modalidad de ingenierías, enfoque STEAM y problema real | 65 % | Proyecto compatible y problema real identificado | Confirmar inscripción, integrantes, modalidad, canal de entrega y reglas no especificadas |
-| Informe o ponencia | Plantilla USTA, resumen de 150–200 palabras, introducción, desarrollo, conclusiones, recomendaciones y APA 7 | 60 % | Problema, objetivo, alcance, implementación y metodología experimental | Autores, fuentes científicas, resultados, análisis, conclusiones y confirmar si esta guía equivale al “informe” del reglamento |
-| Póster | A2 vertical, nueve bloques de contenido y QR del video | 45 % | Plantilla oficial, prototipo, capturas y metodología | Resultados, gráficas, fotos del experimento, fuentes, conclusiones, ODS y enlace final del video |
-| Video | Máximo cinco minutos con introducción, metodología, resultados, conclusiones, futuro y cierre | 50 % | Prototipo estable, recorrido demostrativo y estructura narrativa | Resultados reales, grabación, edición, publicación y ensayo cronometrado |
-| Experimento | No figura como archivo independiente, pero sustenta resultados e impacto | 35 % | Protocolo pareado y libro de Excel automatizado | Piloto de 3–5 personas, ajustes y prueba definitiva sugerida de 12–20 personas |
+| Inscripción y reglamento | Máximo tres estudiantes, modalidad de ingenierías, enfoque STEAM y problema real | 80 % | Pago, proyecto definido y fechas identificadas | Confirmar que el formulario de inscripción fue enviado correctamente antes del 2 de octubre a las 18:00 |
+| Informe o ponencia | Plantilla USTA, resumen de 150–200 palabras, introducción, desarrollo, conclusiones, recomendaciones y APA 7 | 98 % | DOCX y PDF finales con metodología, resultados y limitaciones | Verificar correo y datos personales del autor |
+| Póster | A2 vertical, nueve bloques de contenido y QR del video | 95 % | PPTX y PDF final maquetado | Sustituir el marcador por el QR después de publicar el video |
+| Video | Máximo cinco minutos con introducción, metodología, resultados, conclusiones, futuro y cierre | 75 % | Software público, gráficas y guion cronometrado | Grabar, editar, publicar y comprobar el enlace desde otro dispositivo |
+| Experimento | Sustenta resultados e impacto, aunque no es un archivo independiente | 100 % para el alcance declarado | Piloto n = 3 y prueba definitiva n = 5, comparación pareada, tiempos y errores | Repetir con muestra mayor y orden contrabalanceado queda como trabajo futuro |
 
 Los porcentajes son una estimación de trabajo, no una calificación de la feria.
 
@@ -120,12 +120,10 @@ Los porcentajes son una estimación de trabajo, no una calificación de la feria
 
 ## Ruta crítica recomendada
 
-1. Confirmar inscripción y datos de autoría antes del 22 de septiembre.
-2. Ejecutar el piloto entre el 18 y el 21 de septiembre.
-3. Corregir protocolo y software solo si el piloto detecta problemas reales.
-4. Ejecutar la prueba definitiva entre el 22 y el 28 de septiembre.
-5. Analizar resultados y cerrar informe y póster entre el 29 de septiembre y el 3 de octubre.
-6. Grabar y editar el video entre el 4 y el 7 de octubre.
-7. Revisar enlaces, QR y archivos finales entre el 8 y el 9 de octubre.
-8. Enviar antes del 10 de octubre, sin esperar al último momento.
-
+1. El 30 de septiembre: congelar el software y revisar el informe definitivo.
+2. El 30 de septiembre: cerrar el póster salvo el QR del video.
+3. El 1 de octubre: grabar y editar el video con el guion definitivo.
+4. El 1 de octubre: publicar el video, comprobar permisos e insertar su QR en el póster.
+5. Antes del 2 de octubre a las 18:00: completar o verificar la inscripción extraordinaria.
+6. Preparar una carpeta final con informe, póster, enlace del video y copia de respaldo.
+7. Si la plataforma separa inscripción y entrega de información, enviar los materiales antes del 10 de octubre a las 18:00, sin sustituir archivos después del envío.
