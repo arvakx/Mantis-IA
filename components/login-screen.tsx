@@ -102,7 +102,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
         </div>
 
         <div className="auth-story-copy">
-          <p className="auth-kicker"><Sparkles /> INGENIERÍA + INTELIGENCIA ARTIFICIAL</p>
+          <p className="auth-kicker"><Sparkles /> INGENIERÍA + GESTIÓN DE MANTENIMIENTO</p>
           <h1>Las máquinas hablan.<br /><em>Mantis las interpreta.</em></h1>
           <p>Convierte horas de uso, historial y señales de mantenimiento en prioridades claras para actuar antes de que el problema crezca.</p>
         </div>

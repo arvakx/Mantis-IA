@@ -160,9 +160,12 @@ export function calculatePreventiveIndex(machine: Pick<Machine, 'hours' | 'lastS
   return Math.max(0, Math.min(100, Math.round((remaining / machine.maintenanceInterval) * 100)));
 }
 
+/** Fracción del intervalo restante por debajo de la cual el activo pasa a «Atención próxima». */
+export const ATTENTION_THRESHOLD = 0.15;
+
 export function calculateMachineStatus(hours: number, lastServiceHours: number, maintenanceInterval: number): MachineStatus {
   const nextServiceAt = lastServiceHours + maintenanceInterval;
   if (hours >= nextServiceAt) return 'Vencida';
-  if (nextServiceAt - hours <= maintenanceInterval * 0.15) return 'Atención próxima';
+  if (nextServiceAt - hours <= maintenanceInterval * ATTENTION_THRESHOLD) return 'Atención próxima';
   return 'Operativa';
 }

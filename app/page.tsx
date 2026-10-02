@@ -35,6 +35,7 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
 import {
+  ATTENTION_THRESHOLD,
   calculateMachineStatus,
   calculatePreventiveIndex,
   formatHours,
@@ -48,6 +49,7 @@ import {
 import { migrateMaintenanceCase, type MaintenanceCase } from '@/lib/maintenance-cases';
 import { correctMaintenanceRecord, type CorrectionReason, formatMaintenanceDate, formatMaintenanceDay, sortMaintenanceByExecution, type MaintenanceRecord } from '@/lib/maintenance-records';
 import { formatReadingDate, type MeterReading } from '@/lib/meter-readings';
+import { estimateDailyUsage, forecastNextService } from '@/lib/usage-forecast';
 import { initialDocuments, migrateStoredDocument, type AssetDocument } from '@/lib/documents';
 import { experimentScenarios, getExperimentScenario, type ExperimentScenarioId } from '@/lib/experiment-scenarios';
 import {
@@ -89,7 +91,7 @@ const MAINTENANCE_STORAGE_KEY = 'mantis-ia-maintenance-records-v1';
 const DOCUMENTS_STORAGE_KEY = 'mantis-ia-documents-v1';
 const LEGACY_PENDING_STANDARD = 'Pendiente de validación con el experto de mantenimiento.';
 const EXPERIMENT_PARTICIPANT_CODES = Array.from({ length: 10 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`);
-// Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una IA real.
+// Conservamos el prototipo de asistencia sin exponerlo hasta integrar y validar una función real.
 const AI_FEATURES_ENABLED = false;
 const EXPERIMENT_RESET_CODE = 'MANTIS';
 
@@ -154,16 +156,12 @@ export default function Home() {
   const [activeExperiment, setActiveExperiment] = useState<ExperimentSession | null>(null);
   const [experimentResults, setExperimentResults] = useState<ExperimentSession[]>([]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [experimentModeEnabled, setExperimentModeEnabled] = useState(false);
+  const experimentModeEnabled = true;
   const [prompt, setPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
   const [assistantSource, setAssistantSource] = useState('Plan preventivo registrado');
   const [notice, setNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setExperimentModeEnabled(new URLSearchParams(window.location.search).get('experiment') === '1');
-  }, []);
 
   const selected = machines.find((machine) => machine.id === selectedId) ?? machines[0];
   const filteredMachines = useMemo(() => {
@@ -258,14 +256,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    try {
-      const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
-      const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
-      if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
-      if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
-    } catch {
-      setNotice('El control experimental inició sin recuperar sesiones anteriores.');
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const active = window.localStorage.getItem(EXPERIMENT_ACTIVE_KEY);
+        const results = window.localStorage.getItem(EXPERIMENT_RESULTS_KEY);
+        if (active) setActiveExperiment(JSON.parse(active) as ExperimentSession);
+        if (results) setExperimentResults(JSON.parse(results) as ExperimentSession[]);
+      } catch {
+        setNotice('El control experimental inició sin recuperar sesiones anteriores.');
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -449,7 +450,7 @@ export default function Home() {
     try { restoreSnapshot(window.localStorage, data, scenario.data); }
     catch { setStorageError('No se pudo guardar la copia de seguridad previa. El escenario no se reinició.'); return; }
     applyData(scenario.data);
-    setSelectedId(scenario.priorityMachineId);
+    setSelectedId(scenario.data.machines[0]?.id ?? scenario.priorityMachineId);
     setFilter('Todas');
     setSearchQuery('');
     setActiveView('overview');
@@ -469,7 +470,7 @@ export default function Home() {
     setResetDemoOpen(false);
     setResetConfirmation('');
     setMobileNavOpen(false);
-    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: ${scenario.priorityMachineId} vencido por ${scenario.overdueHours} h`);
+    setNotice(`${scenario.title} preparada para ${experimentParticipantCode.trim().toUpperCase()}: inventario limpio con ${scenario.data.machines.length} máquinas`);
     window.setTimeout(() => setNotice(null), 3200);
   }
 
@@ -569,7 +570,7 @@ export default function Home() {
       const difference = getNextServiceAt(machine) - machine.hours;
       const preventiveIndex = calculatePreventiveIndex(machine);
       return (
-        <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={() => setSelectedId(machine.id)}>
+        <button key={machine.id} data-status={machine.status} className={`machine-row ${selected.id === machine.id ? 'selected' : ''}`} aria-current={selected.id === machine.id ? 'true' : undefined} onClick={(event) => selectMachineRow(machine.id, event.currentTarget)}>
           <span className="machine-identity"><i><Activity /></i><span><strong>{machine.name}</strong><small>{machine.id} · {machine.location}</small></span></span>
           <span><Badge className={`status-badge ${statusStyles[machine.status]}`}>{machine.status}</Badge></span>
           <span className="mono-value">{formatHours(machine.hours)} h</span>
@@ -581,10 +582,24 @@ export default function Home() {
     });
   }
 
+  function selectMachineRow(machineId: string, row: HTMLElement) {
+    setSelectedId(machineId);
+    // En pantallas angostas el detalle queda debajo de la lista: llevar la vista hasta él.
+    window.requestAnimationFrame(() => {
+      const list = row.closest('.inventory-panel');
+      const detail = document.querySelector('.detail-column');
+      if (!list || !detail) return;
+      const stacked = detail.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1;
+      if (stacked) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   const selectedNextServiceAt = getNextServiceAt(selected);
   const selectedServiceDelta = selectedNextServiceAt - selected.hours;
   const selectedServiceIsDue = selectedServiceDelta <= 0;
   const selectedPreventiveIndex = calculatePreventiveIndex(selected);
+  const selectedForecast = forecastNextService(selectedServiceDelta, estimateDailyUsage(selected, selectedReadings));
+  const attentionHours = Math.round(selected.maintenanceInterval * ATTENTION_THRESHOLD);
 
   const machineDetailColumn = (
     <aside className="detail-column">
@@ -596,6 +611,11 @@ export default function Home() {
         </div>
         <div className="detail-stats detail-stats-four"><div><span>HORAS ACTUALES</span><strong>{formatHours(selected.hours)} h</strong></div><div><span>ÚLTIMO SERVICIO</span><strong>{formatHours(selected.lastServiceHours)} h</strong></div><div><span>INTERVALO</span><strong>{formatHours(selected.maintenanceInterval)} h</strong></div><div className={selectedServiceIsDue ? 'service-deadline-expired' : ''}><span>{selectedServiceIsDue ? 'VENCIÓ A LAS' : 'PRÓXIMO SERVICIO'}</span><strong>{formatHours(selectedNextServiceAt)} h</strong></div></div>
         <div className="next-task"><div className="task-heading"><span>{selectedServiceIsDue ? 'TAREA PENDIENTE' : 'PRÓXIMA TAREA'}</span><Badge variant="outline">Preventivo</Badge></div><strong>{selected.nextTask}</strong><p>{selectedServiceDelta < 0 ? `Debió ejecutarse a las ${formatHours(selectedNextServiceAt)} h y acumula ${formatHours(Math.abs(selectedServiceDelta))} h de retraso.` : selectedServiceDelta === 0 ? `Debe ejecutarse ahora, al alcanzar las ${formatHours(selectedNextServiceAt)} h.` : `Programada para las ${formatHours(selectedNextServiceAt)} h. Último servicio: ${selected.lastService}.`}</p><div className="task-progress"><span style={{ width: `${getServiceProgress(selected)}%` }} /></div></div>
+        <details className="math-strip">
+          <summary><span>{selectedForecast.kind === 'date' ? `Fecha estimada ≈ ${new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(selectedForecast.date)}` : selectedForecast.kind === 'due' ? 'Servicio vencido' : 'Fecha estimada: sin datos'}</span><em>¿Cómo se calcula?</em></summary>
+          <div><b>Índice</b> = (próximo servicio − horas actuales) ÷ intervalo × 100<p className="math-values">({formatHours(selectedNextServiceAt)} − {formatHours(selected.hours)}) ÷ {formatHours(selected.maintenanceInterval)} × 100 = <b>{selectedPreventiveIndex}</b>{selectedServiceDelta < 0 ? ' (mínimo 0)' : ''}</p><small>«Atención próxima» cuando quedan ≤ {Math.round(ATTENTION_THRESHOLD * 100)} % del intervalo ({formatHours(attentionHours)} h en esta máquina).</small></div>
+          <div><b>Fecha estimada</b> = hoy + horas restantes ÷ ritmo de uso{selectedForecast.kind === 'due' ? <small>El intervalo ya se cumplió: la intervención debe programarse ahora.</small> : selectedForecast.kind === 'unknown' ? <small>Sin datos suficientes. Registra dos lecturas en días distintos.</small> : <small>{formatHours(selectedServiceDelta)} h ÷ {selectedForecast.rate.hoursPerDay.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h/día ≈ {Math.max(1, Math.round(selectedForecast.days))} días, según {selectedForecast.rate.basis === 'lecturas' ? 'las lecturas registradas' : 'las horas desde el último servicio'}. Proyección lineal: supone uso constante.</small>}</div>
+        </details>
         <div className="detail-actions detail-actions-four"><Button onClick={() => setReadingDialogOpen(true)}><Plus data-icon="inline-start" /> Lectura</Button><Button className="maintenance-record-action" onClick={() => setMaintenanceDialogOpen(true)}><Wrench data-icon="inline-start" /> Servicio</Button><Button variant="outline" onClick={() => openEditor('edit')}><Pencil data-icon="inline-start" /> Editar</Button><Button variant="outline" onClick={() => setCaseWorkspaceOpen(true)}><ClipboardCheck data-icon="inline-start" /> Caso RCM</Button></div>
       </article>
       <article className="activity-card">
@@ -640,7 +660,7 @@ export default function Home() {
               <span>{label}</span>
             </button>
           ))}
-          {experimentModeEnabled && <details className="system-tools">
+          {experimentModeEnabled && <details className="system-tools" open>
             <summary><Settings aria-hidden="true" /><span>Herramientas</span></summary>
             <div>
               <button className="nav-item" type="button" aria-label="Respaldo y recuperación" title="Respaldo y recuperación" onClick={() => { setBackupOpen(true); setMobileNavOpen(false); }}><ShieldCheck aria-hidden="true" /><span>Respaldo</span></button>
@@ -728,7 +748,7 @@ export default function Home() {
 
               <section className="metric-grid inventory-metrics" aria-label="Resumen y filtros del inventario">
                 <button className="metric-card metric-violet" aria-pressed={filter === 'Todas'} onClick={() => setFilter('Todas')}><div className="metric-icon neutral"><Gauge /></div><div className="metric-copy"><p>Máquinas registradas</p><strong>{machines.length}</strong><span>mostrar inventario total</span></div><div className="mini-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
-                <button className="metric-card metric-amber" aria-pressed={filter === 'Atención próxima'} onClick={() => setFilter('Atención próxima')}><div className="metric-icon warning"><Clock3 /></div><div className="metric-copy"><p>Atención próxima</p><strong>{warningCount}</strong><span>filtrar por horas de uso</span></div><div className="mini-trend" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
+                <button className="metric-card metric-amber" aria-pressed={filter === 'Atención próxima'} onClick={() => setFilter('Atención próxima')}><div className="metric-icon warning"><Clock3 /></div><div className="metric-copy"><p>Atención próxima</p><strong>{warningCount}</strong><span>quedan ≤ {Math.round(ATTENTION_THRESHOLD * 100)} % del intervalo</span></div><div className="mini-trend" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
                 <button className="metric-card metric-coral critical-card" aria-pressed={filter === 'Vencida'} onClick={() => setFilter('Vencida')}><div className="metric-icon critical"><AlertTriangle /></div><div className="metric-copy"><p>Mantenimiento vencido</p><strong>{overdueCount}</strong><span>mostrar activos prioritarios</span></div><div className="mini-bars coral" aria-hidden="true"><i /><i /><i /><i /><i /></div><ArrowUpRight className="metric-arrow" /></button>
                 <button className="metric-card metric-mint" aria-pressed={filter === 'Validados'} onClick={() => setFilter('Validados')}><div className="metric-icon success"><ShieldCheck /></div><div className="metric-copy"><p>Activos validados</p><strong>{validatedCount}/{machines.length}</strong><span>filtrar con fuente y revisión</span></div><div className="metric-mini-ring" style={{ '--validation-progress': `${validatedPercent}%` } as React.CSSProperties}><span>{validatedPercent}%</span></div><ArrowUpRight className="metric-arrow" /></button>
               </section>
@@ -763,14 +783,14 @@ export default function Home() {
 
       {storageError && <div className="storage-error" role="alert"><strong>{storageError}</strong><Button onClick={() => setBackupOpen(true)}>Abrir respaldo</Button></div>}
       {notice && !storageError && <div className="notice-toast"><CheckCircle2 /> {notice}</div>}
-      {experimentModeEnabled && activeExperiment && <ExperimentRunner session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
+      {experimentModeEnabled && activeExperiment && <ExperimentRunner key={`${activeExperiment.id}-${activeExperiment.currentTaskIndex}`} session={activeExperiment} onChange={setActiveExperiment} onComplete={completeExperiment} onExport={exportExperimentResults} />}
       <BackupDialog key={String(backupOpen)} open={backupOpen} onOpenChange={setBackupOpen} data={data} ready={storageReady} blocked={storageBlocked} onRestore={restoreData} onExportOriginal={exportOriginal} onUndo={() => { const raw = window.localStorage.getItem(RECOVERY_KEY); if (!raw) throw new Error('No hay copia previa a una restauración.'); return parseBackup(raw); }} />
 
       <AlertDialog open={resetDemoOpen} onOpenChange={(open) => { setResetDemoOpen(open); if (!open) setResetConfirmation(''); }}>
         <AlertDialogContent className="demo-reset-dialog experiment-reset-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>Preparar una nueva prueba</AlertDialogTitle>
-            <AlertDialogDescription>Elige el escenario asignado al participante. Mantis cargará sus tres máquinas y dejará en blanco los registros creados durante la prueba anterior.</AlertDialogDescription>
+            <AlertDialogDescription>Elige el escenario asignado al participante. Mantis cargará doce máquinas y dejará en blanco los registros creados durante la prueba anterior.</AlertDialogDescription>
           </AlertDialogHeader>
           <fieldset className="experiment-scenario-options" aria-label="Escenario de la prueba">
             {(Object.keys(experimentScenarios) as ExperimentScenarioId[]).map((id) => {
@@ -782,14 +802,14 @@ export default function Home() {
             })}
           </fieldset>
           <div className="experiment-participant-fields">
-            <label><span>Código del participante</span><select value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value)}><option value="">Seleccionar</option>{EXPERIMENT_PARTICIPANT_CODES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
-            <label><span>Fase</span><select value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
-            <label><span>Perfil</span><Input value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
+            <label htmlFor="experiment-participant"><span>Código del participante</span><select id="experiment-participant" value={experimentParticipantCode} onChange={(event) => setExperimentParticipantCode(event.target.value)}><option value="">Seleccionar</option>{EXPERIMENT_PARTICIPANT_CODES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+            <label htmlFor="experiment-phase"><span>Fase</span><select id="experiment-phase" value={experimentPhase} onChange={(event) => setExperimentPhase(event.target.value as ExperimentPhase)}><option value="Piloto">Piloto</option><option value="Definitiva">Definitiva</option></select></label>
+            <label htmlFor="experiment-profile"><span>Perfil</span><Input id="experiment-profile" value={experimentProfile} onChange={(event) => setExperimentProfile(event.target.value)} placeholder="Ej. Estudiante" /></label>
           </div>
           <div className="experiment-reset-checklist" aria-label="Estado inicial que se restaurará">
-            <div><span>01</span><p><strong>Prioridad inicial</strong><small>{experimentScenarios[experimentScenarioId].priorityMachineId} vencido por {experimentScenarios[experimentScenarioId].overdueHours} h</small></p></div>
+            <div><span>01</span><p><strong>Prioridad por identificar</strong><small>Una máquina vencida que el participante deberá localizar sin recibir pistas</small></p></div>
             <div><span>02</span><p><strong>Historial limpio</strong><small>Sin registros creados por el participante anterior</small></p></div>
-            <div><span>03</span><p><strong>Tres máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
+            <div><span>03</span><p><strong>Doce máquinas de prueba</strong><small>Inventario sintético correspondiente al escenario {experimentScenarioId}</small></p></div>
           </div>
           <label className="experiment-reset-confirmation" htmlFor="experiment-reset-code">
             <span>Escribe <strong>{EXPERIMENT_RESET_CODE}</strong> para confirmar</span>

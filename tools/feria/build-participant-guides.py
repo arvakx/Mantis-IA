@@ -41,8 +41,9 @@ def header(c, scenario, page, title, subtitle):
     c.rect(0, 0, W, H, fill=1, stroke=0)
     c.setFillColor(NAVY)
     c.rect(0, H - 150, W, 150, fill=1, stroke=0)
-    paragraph(c, "<b>MANTIS IA</b> / PRUEBA CON PARTICIPANTES", 36, 28, W - 72, 10, color=HexColor("#62E0C5"))
-    paragraph(c, f"<b>{title}</b>", 36, 55, W - 72, 25, color=HexColor("#FFFFFF"))
+    paragraph(c, "<b>MANTIS</b> / PRUEBA CON PARTICIPANTES", 36, 28, W - 72, 10, color=HexColor("#62E0C5"))
+    title_size = 21 if len(title) > 18 else 25
+    paragraph(c, f"<b>{title}</b>", 36, 55, W - 72, title_size, color=HexColor("#FFFFFF"))
     paragraph(c, subtitle, 36, 100, W - 72, 11, color=HexColor("#DCE5F7"))
     c.setFillColor(PURPLE)
     c.roundRect(W - 120, H - 45, 84, 25, 12, fill=1, stroke=0)
@@ -65,7 +66,7 @@ def make_guide(scenario, asset, hours, order):
     path = OUT / f"Tarjetas_participante_{scenario}.pdf"
     c = Canvas(str(path), pagesize=A4)
     c.setTitle(f"Mantis - Tarjetas participante {scenario}")
-    c.setAuthor("Mantis IA")
+    c.setAuthor("Mantis")
 
     header(c, scenario, 1, "Antes de comenzar", "Lee esta página antes del cronómetro. No necesitas conocimientos de mantenimiento.")
     y = 178
@@ -86,13 +87,17 @@ def make_guide(scenario, asset, hours, order):
     values = (
         f"<b>Orden:</b> {order}<br/>"
         f"<b>Activo:</b> {asset}<br/>"
-        f"<b>Fecha y hora:</b> 22/09/2026, 09:00 a. m.<br/>"
+        "<b>Tipo de intervención:</b> Preventivo<br/>"
+        f"<b>Fecha y hora de ejecución:</b> 22/09/2026, 09:00 a. m.<br/>"
         f"<b>Horas de ejecución:</b> {hours} h<br/>"
         "<b>Técnico:</b> Alex Prueba<br/>"
         "<b>Tarea:</b> Cambio de aceite y revisión de filtro<br/>"
         "<b>Trabajo realizado:</b> Aceite sustituido y filtro revisado.<br/>"
-        f"<b>Fuente:</b> {order}<br/>"
-        "<b>Reinicia el plan:</b> Sí."
+        "<b>Repuestos o insumos:</b> Aceite ISO VG 46 y filtro de prueba.<br/>"
+        f"<b>Fuente o evidencia:</b> {order}<br/>"
+        "<b>Hallazgos u observaciones:</b> Sin observaciones adicionales.<br/>"
+        "<b>Estado de validación:</b> Demostrativo.<br/>"
+        "<b>Reinicia ciclo preventivo:</b> Sí."
     )
     y = card(c, y, "ORDEN SINTÉTICA", values, HexColor("#FFFFFF"))
     y = card(c, y, "QUÉ DEBES HACER", "Registra la orden en <b>Servicios</b> si usas Office o mediante <b>Servicio</b> si usas Mantis. Reinicia el ciclo preventivo. Conserva las horas actuales de la máquina. Guarda y di <b>“terminé”</b>.")

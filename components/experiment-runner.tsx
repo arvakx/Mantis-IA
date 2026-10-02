@@ -27,7 +27,7 @@ function formatElapsed(milliseconds: number): string {
 
 export function ExperimentRunner({ session, onChange, onComplete, onExport }: Props) {
   const [collapsed, setCollapsed] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(0);
   const [completed, setCompleted] = useState(true);
   const [errors, setErrors] = useState('0');
   const [note, setNote] = useState('');
@@ -42,13 +42,9 @@ export function ExperimentRunner({ session, onChange, onComplete, onExport }: Pr
     return () => window.clearInterval(timer);
   }, [running]);
 
-  useEffect(() => {
-    setCompleted(true);
-    setErrors('0');
-    setNote('');
-  }, [session.currentTaskIndex]);
-
-  const elapsed = task?.elapsedMs ?? (task?.startedAt ? now - task.startedAt : 0);
+  const elapsed = running && task?.startedAt && now > 0
+    ? now - task.startedAt
+    : task?.elapsedMs ?? 0;
 
   function saveReview() {
     const next = reviewCurrentExperimentTask(session, { completed, errors: Number(errors) || 0, note });

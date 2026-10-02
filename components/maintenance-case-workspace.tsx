@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import Image from 'next/image';
 import {
   AlertTriangle,
@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
+import { evaluateCaseQuality, findCoherenceWarnings } from '@/lib/case-quality';
 import type { Machine } from '@/lib/machines';
 import type {
   ConsequenceCategory,
@@ -105,20 +106,20 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
     ...initialCase,
   });
   const [error, setError] = useState<string | null>(null);
+  const [saveAttempted, setSaveAttempted] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    // El contenedor del espacio RCM nunca debe desplazarse: solo sus columnas.
+    if (dialogRef.current) dialogRef.current.scrollTop = 0;
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
 
   const machine = machines.find((item) => item.id === form.machineId) ?? machines[0];
 
-  const qualityChecks = useMemo(() => [
-    { label: 'Función y desempeño específicos', complete: Boolean(machine?.function.trim() && machine.performanceStandard.trim() && !machine.performanceStandard.toLowerCase().includes('pendiente')) },
-    { label: 'Datos base validados y con fuente', complete: Boolean(machine?.dataStatus === 'Validado' && machine.source.trim() && machine.source !== 'Sin fuente documentada') },
-    { label: 'Falla funcional descrita', complete: Boolean(form.functionalFailure.trim()) },
-    { label: 'Modo y causa de falla', complete: Boolean(form.failureMode.trim() && form.failureCause.trim()) },
-    { label: 'Efecto observable explicado', complete: Boolean(form.failureEffect.trim()) },
-    { label: 'Consecuencia justificada', complete: Boolean(form.consequences.length > 0 && form.consequenceReason.trim()) },
-    { label: 'Política o tarea propuesta', complete: Boolean(form.proposedTask.trim() && form.taskStrategy) },
-    { label: 'Intervalo o disparador definido', complete: Boolean(form.intervalTrigger.trim()) },
-    { label: 'Fuente técnica trazable', complete: Boolean(form.source.trim()) },
-  ], [form, machine]);
+  const qualityChecks = useMemo(() => evaluateCaseQuality(form, machine), [form, machine]);
+  const coherenceWarnings = useMemo(() => findCoherenceWarnings(form), [form]);
 
   const completedChecks = qualityChecks.filter((item) => item.complete).length;
   const completeness = Math.round((completedChecks / qualityChecks.length) * 100);
@@ -137,22 +138,36 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
       : form.consequences.filter((item) => item !== consequence));
   }
 
+  function fail(message: string, fieldId?: string) {
+    setError(message);
+    if (fieldId) document.getElementById(fieldId)?.focus();
+  }
+
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSaveAttempted(true);
     if (initialCase?.reviewStatus === 'Validado por técnico') {
-      setError('Este caso ya fue validado. Crea un nuevo caso para otro análisis.');
+      fail('Este caso ya fue validado. Crea un nuevo caso para otro análisis.');
       return;
     }
-    if (!machine || !form.title.trim() || !form.observation.trim()) {
-      setError('Selecciona una máquina y describe el caso observado antes de guardarlo.');
+    if (!machine) {
+      fail('Selecciona una máquina antes de guardar el caso.', 'case-machine');
+      return;
+    }
+    if (!form.title.trim()) {
+      fail('Escribe el nombre del caso para poder guardarlo como borrador.', 'case-title');
+      return;
+    }
+    if (!form.observation.trim()) {
+      fail('Describe la observación inicial: qué vio, escuchó o midió el operador.', 'case-observation');
       return;
     }
     if (form.expertApproved && completeness < 100) {
-      setError('Un análisis no puede marcarse como validado mientras tenga criterios RCM incompletos.');
+      fail(`Para validar, completa los ${qualityChecks.length - completedChecks} criterios pendientes o desmarca «Confirmo revisión técnica» para guardarlo como borrador.`);
       return;
     }
     if (form.expertApproved && !form.reviewedBy.trim()) {
-      setError('Escribe el nombre del técnico que realizó la revisión.');
+      fail('Escribe el nombre del técnico que realizó la revisión.', 'reviewer-name');
       return;
     }
 
@@ -183,7 +198,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
   }
 
   return (
-    <dialog className="case-workspace" open aria-labelledby="case-workspace-title">
+    <dialog ref={dialogRef} className="case-workspace" open aria-labelledby="case-workspace-title">
       <header className="case-topbar">
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Volver al tablero"><ArrowLeft /></Button>
         <div className="case-brand"><span><Image src="/mantis-precision-arm.png" alt="" width={36} height={36} /></span><div><strong>Mantis</strong><small>Espacio de decisión RCM</small></div></div>
@@ -194,7 +209,7 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
       <form className="case-layout" onSubmit={submit}>
         <main className="case-main">
           <section className="case-intro">
-            <div><Badge>RCM GUIADO</Badge><h2 id="case-workspace-title">Documenta la decisión, no solo la tarea.</h2><p>Conecta lo que la máquina debe hacer con la falla, sus consecuencias y una acción técnicamente justificable.</p></div>
+            <div><Badge>RCM GUIADO</Badge><h2 id="case-workspace-title">Documenta la decisión, no solo la tarea.</h2><p>Conecta lo que la máquina debe hacer con la falla, sus consecuencias y una acción técnicamente justificable.</p><p className="required-legend"><em className="required-mark">*</em> Obligatorio para guardar el borrador. El resto alimenta la puerta de calidad.</p></div>
             <div className="case-flow" aria-label="Secuencia del análisis RCM">
               {['Contexto', 'Falla', 'Consecuencia', 'Decisión', 'Validación'].map((step, index) => <div key={step}><span>{index + 1}</span><strong>{step}</strong>{index < 4 && <ChevronRight />}</div>)}
             </div>
@@ -204,8 +219,8 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
             <div className="case-section-heading"><span>01</span><div><h3>Contexto del caso</h3><p>Parte siempre de la función que se necesita preservar.</p></div></div>
             <div className="case-grid">
               <label className="form-field" htmlFor="case-machine"><span><Gauge /> Máquina</span><NativeSelect id="case-machine" disabled={Boolean(initialCase)} className="form-native-select" value={form.machineId} onChange={(event) => update('machineId', event.target.value)}>{machines.map((item) => <NativeSelectOption value={item.id} key={item.id}>{item.id} · {item.name}</NativeSelectOption>)}</NativeSelect></label>
-              <label className="form-field" htmlFor="case-title"><span><ClipboardCheck /> Nombre del caso</span><Input id="case-title" value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="Ej. Pérdida de presión durante la práctica" /></label>
-              <label className="form-field case-full" htmlFor="case-observation"><span><BookOpenCheck /> Observación inicial</span><Textarea id="case-observation" value={form.observation} onChange={(event) => update('observation', event.target.value)} placeholder="¿Qué vio, escuchó o midió el operador? Escribe hechos, no conclusiones." /></label>
+              <label className="form-field" htmlFor="case-title"><span><ClipboardCheck /> Nombre del caso <em className="required-mark" aria-hidden="true">*</em></span><Input id="case-title" aria-required="true" aria-invalid={saveAttempted && !form.title.trim()} value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="Ej. Pérdida de presión durante la práctica" /></label>
+              <label className="form-field case-full" htmlFor="case-observation"><span><BookOpenCheck /> Observación inicial <em className="required-mark" aria-hidden="true">*</em></span><Textarea id="case-observation" aria-required="true" aria-invalid={saveAttempted && !form.observation.trim()} value={form.observation} onChange={(event) => update('observation', event.target.value)} placeholder="¿Qué vio, escuchó o midió el operador? Escribe hechos, no conclusiones." /></label>
             </div>
             <div className="function-snapshot"><div><span>FUNCIÓN REGISTRADA</span><strong>{machine?.function}</strong></div><div><span>DESEMPEÑO ESPERADO</span><strong className={!machine?.performanceStandard ? 'snapshot-pending' : undefined}>{machine?.performanceStandard || 'Pendiente de validación técnica'}</strong></div><Badge>{machine?.dataStatus}</Badge></div>
           </section>
@@ -250,7 +265,6 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
             </div>
           </section>
 
-          {error && <div className="case-error" role="alert"><AlertTriangle /> {error}</div>}
         </main>
 
         <aside className="quality-gate">
@@ -258,9 +272,19 @@ export function MaintenanceCaseWorkspace({ machines, initialMachineId, initialCa
             <div className="quality-heading"><div><ShieldAlert /></div><span>PUERTA DE CALIDAD RCM</span></div>
             <div className="quality-score"><strong>{completeness}</strong><span>%</span><p>{completedChecks} de {qualityChecks.length} criterios completos</p></div>
             <Progress value={completeness} className="quality-progress" />
-            <div className="quality-list">{qualityChecks.map((item) => <div className={item.complete ? 'complete' : ''} key={item.label}><span>{item.complete ? <Check /> : null}</span><p>{item.label}</p></div>)}</div>
+            <div className="quality-list">{qualityChecks.map((item) => <div className={item.complete ? 'complete' : ''} key={item.label}><span>{item.complete ? <Check /> : null}</span><p>{item.label}{!item.complete && <small>{item.hint}</small>}</p></div>)}</div>
             <div className={`review-state ${reviewStatus === 'Validado por técnico' ? 'validated' : reviewStatus === 'Listo para revisión' ? 'ready' : ''}`}><span>ESTADO</span><strong>{reviewStatus}</strong></div>
+            <div className="coherence-review" aria-live="polite">
+              <span>REVISIÓN AUTOMÁTICA DE COHERENCIA</span>
+              {coherenceWarnings.length === 0
+                ? !form.proposedTask.trim() || !form.intervalTrigger.trim()
+                  ? <p className="coherence-idle">Completa la decisión (tarea e intervalo) para revisar su coherencia.</p>
+                  : <p className="coherence-ok"><Check /> Sin incoherencias detectadas por las reglas.</p>
+                : <ul>{coherenceWarnings.map((warning) => <li key={warning.id}><AlertTriangle /> {warning.message}</li>)}</ul>}
+              <small>Reglas explicables, no IA: orientan la revisión, no la reemplazan.</small>
+            </div>
             <div className="quality-warning"><Sparkles /><p><strong>Completitud no significa corrección.</strong> Mantis verifica que la cadena exista; el técnico confirma que sea coherente y técnicamente válida.</p></div>
+            {error && <div ref={errorRef} className="case-error" role="alert"><AlertTriangle /> {error}</div>}
             <div className="quality-actions"><Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button><Button type="submit"><Save data-icon="inline-start" /> Guardar caso</Button></div>
           </div>
         </aside>

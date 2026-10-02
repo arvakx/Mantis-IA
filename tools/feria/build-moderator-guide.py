@@ -16,7 +16,7 @@ pdfmetrics.registerFontFamily('Arial', normal='Arial', bold='Arial-Bold')
 W, H = 595.276, 841.89
 c = canvas.Canvas(str(OUT), pagesize=(W, H))
 c.setTitle('Mantis | Guía del moderador del experimento')
-c.setAuthor('Mantis IA')
+c.setAuthor('Mantis')
 navy, purple, teal = '#10223F', '#6546E8', '#087D78'
 c.setFillColor(HexColor('#F3F6FB')); c.rect(0, 0, W, H, fill=1, stroke=0)
 c.setFillColor(HexColor(navy)); c.rect(0, H-112, W, 112, fill=1, stroke=0)
@@ -28,7 +28,7 @@ def text(s, x, top, width, size=10, color=navy, leading=None):
     p.drawOn(c, x, H-top-height)
     return top+height
 
-text('<b>MANTIS IA</b> / FERIA DE LA CIENCIA', 30, 22, 535, 10, '#62E0C5')
+text('<b>MANTIS</b> / FERIA DE LA CIENCIA', 30, 22, 535, 10, '#62E0C5')
 text('<b>Tu guía para dirigir la prueba</b>', 30, 42, 535, 23, '#FFFFFF')
 text('Solo para el moderador • Office vs. Mantis • Datos sintéticos, personas reales',
      30, 78, 535, 10, '#DCE5F7')
@@ -49,9 +49,9 @@ def section(n, title, body, y, fill='#FFFFFF'):
 
 y=124
 y=section('1','Prepara y pregunta antes de empezar',
- '<b>Haz:</b> usa el navegador de pruebas, cronómetro y Mediciones_reales.xlsx. '
- 'Prepara una copia limpia de Office y restaura Mantis_A/B.json según el orden; '
- 'deben aparecer 3 máquinas y 0 servicios. No uses “Preparar prueba”.<br/>'
+ '<b>Haz:</b> usa el sitio publicado de Mantis, cronómetro y Mediciones_reales.xlsx. '
+ 'Prepara una copia limpia de Office y en Mantis entra a “Preparar prueba” para elegir A o B; '
+ 'deben aparecer 12 máquinas y 0 servicios.<br/>'
  '<b>Di:</b> “Probamos la herramienta, no tus conocimientos. Los datos son ficticios; '
  'no tocarás máquinas. Participar es voluntario y puedes retirarte. ¿Aceptas?”<br/>'
  '<b>Pregunta:</b> “¿Qué experiencia tienes con Excel y con mantenimiento?” '
