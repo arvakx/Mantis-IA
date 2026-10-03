@@ -1,101 +1,121 @@
-# Guion del video de Mantis
+# Guion definitivo del video de Mantis
 
-**Límite oficial:** cinco minutos.
-**Duración objetivo de edición:** entre 4 min 30 s y 4 min 45 s.
-**Ritmo de lectura de referencia:** unas 140 palabras por minuto. La narración completa suma unas 620 palabras (≈ 4 min 30 s); los tiempos de cada sección están calculados con ese ritmo.
+**XIV Feria de Ciencia, Tecnología e Innovación USTA 2026 · «STEAM para la Vida: Innovando para un Futuro Sostenible»**
 
-Este guion usa los resultados de las dos pruebas realizadas: una prueba piloto con 3 participantes y una segunda prueba con 5 participantes. Las dos se presentan por separado y como evidencia preliminar, no como una validación institucional.
+- **Límite oficial:** 5 minutos. **Duración objetivo:** 4:40–4:45.
+- **Estructura:** sigue los 5 bloques que pide la guía de video de la feria: introducción, metodología, resultados, conclusiones y cierre. La demostración va dentro de la metodología.
+- **Ritmo:** unas 640 palabras de narración, a unas 140 palabras por minuto. Los tiempos de cada bloque están calculados con ese ritmo; la demostración tiene unos segundos extra para las acciones en pantalla.
+- **Link de la app:** https://mantis.juancalderonx.chatgpt.site
 
-## 0:00–0:37 · Introducción
+---
 
-**Narración**
-
-En los laboratorios universitarios, la información de las máquinas y de sus mantenimientos suele quedar repartida entre hojas de cálculo, documentos y carpetas. Eso dificulta saber qué atender primero y reconstruir qué se hizo en cada intervención. Mantis es un prototipo de gestión de mantenimiento que reúne en un solo lugar el inventario, los horómetros, las intervenciones y los documentos de cada máquina. El proyecto evalúa si Mantis permite hacer tareas de mantenimiento en menos tiempo y con menos errores que un método basado en Office.
-
-**Visuales**
-
-- Título, autores y universidad.
-- Imagen breve de archivos dispersos (captura propia de carpetas y hojas de cálculo).
-- Centro operativo de Mantis.
-
-## 0:37–1:18 · Diseño de la solución
+## 1. Introducción · 0:00–0:40
 
 **Narración**
 
-Cada máquina tiene una ficha central. La prioridad preventiva se calcula con tres datos trazables: las horas actuales, las horas del último servicio y el intervalo programado. El índice preventivo es el porcentaje del intervalo que todavía está disponible: horas que faltan para el próximo servicio, dividido entre el intervalo, por cien. Cuando queda el quince por ciento o menos, la máquina pasa a «atención próxima». Mantis también registra lecturas, intervenciones, responsables, fuentes, documentos y casos de análisis de confiabilidad. El índice no diagnostica la condición física de la máquina ni reemplaza la decisión del técnico.
+Hola, soy [nombre], estudiante de Ingeniería Mecánica de la Universidad Santo Tomás, seccional Villavicencio. Les presento Mantis, un prototipo de software para gestionar el mantenimiento preventivo de las máquinas de un laboratorio universitario.
 
-**Visuales**
+En muchos laboratorios, las horas de uso, los mantenimientos y los manuales quedan repartidos en hojas de cálculo, papeles y carpetas. Así es difícil saber qué máquina atender primero y comprobar qué se le hizo. El objetivo fue evaluar si una plataforma que reúne toda esa información permite hacer las tareas de mantenimiento en menos tiempo y con menos errores que un método basado en Office.
 
-- Inventario de activos.
-- Ficha del compresor con el desplegable «¿Cómo se calcula?» abierto (muestra la fórmula con los números reales).
-- Expediente documental.
+**En pantalla**
 
-## 1:18–2:05 · Metodología
+- 0:00 Título «Mantis», nombre, programa y logo USTA.
+- 0:12 Foto o captura propia de hojas de cálculo y carpetas sueltas.
+- 0:28 Centro operativo de Mantis.
 
-**Narración**
-
-Para evaluar el prototipo se hizo una comparación pareada: cada participante realizó las mismas tres tareas con archivos de Office y con Mantis. Las tareas fueron identificar la máquina con mantenimiento vencido, registrar el mantenimiento y confirmar los datos registrados. Se midió el tiempo de cada tarea con cronómetro y se anotaron los errores observados. Primero se hizo una prueba piloto con tres estudiantes y luego una segunda prueba con cinco estudiantes distintos. Los datos de las máquinas fueron simulados y el escenario fue controlado.
-
-En la segunda prueba todos los participantes usaron primero Office, por lo que parte de la mejora puede deberse a que ya conocían la tarea.
-
-**Visuales**
-
-- Fotografía propia de un participante usando Office.
-- Fotografía propia del mismo procedimiento con Mantis.
-- Esquema simple de las tres tareas.
-
-## 2:05–2:45 · Demostración
+## 2. Metodología: la solución · 0:40–1:28
 
 **Narración**
 
-En el escenario principal, el compresor registra 2.547 horas. Su último servicio fue a las 2.000 horas y el intervalo es de 500, así que el siguiente servicio tocaba a las 2.500. Como no aparece registrado, Mantis lo marca como vencido por 47 horas y lo pone primero en la cola de trabajo. Al documentar la intervención hecha a las 2.500 horas, el sistema conserva el horómetro actual y programa el siguiente servicio a las 3.000 horas. Quedan 453 horas. La actividad queda guardada con el técnico responsable y su fuente.
+El proyecto integra las cinco áreas STEAM. Desde la ciencia y la ingeniería, partimos del mantenimiento preventivo y del método RCM, que conecta cada tarea con la falla que busca evitar. Con tecnología construimos Mantis como una aplicación web que funciona en computador y en celular. Desde las matemáticas, Mantis calcula un índice preventivo: las horas que faltan para el próximo servicio, divididas entre el intervalo, por cien. Cuando queda el quince por ciento o menos, la máquina pasa a «atención próxima». Y desde el arte, cuidamos el diseño para que la prioridad se entienda de un vistazo. Cada lectura y cada mantenimiento guardan quién los hizo, cuándo y con qué fuente.
 
-**Visuales**
+**En pantalla**
 
-- Prioridad inicial del compresor (tarjeta «Prioridad crítica»).
-- Formulario de servicio con horas = 2.500 y el aviso «Próximo servicio a las 3.000 h».
-- Resultado con 453 horas restantes.
-- Historial y evidencia en la ficha del activo.
+- Esquema simple de las cinco letras STEAM, cada una con su aporte.
+- Inventario de máquinas.
+- La fórmula del índice como texto animado.
+- Mantis en un celular (captura en 375 px de ancho).
 
-## 2:45–3:52 · Resultados
+## 3. Metodología: demostración · 1:28–2:25
 
 **Narración**
 
-En la prueba piloto, con tres participantes, el tiempo promedio fue de 116,7 segundos con Office y de 68,4 con Mantis: una reducción de 41,3 por ciento. Los tres fueron más rápidos con Mantis.
+Veamos un caso. Al abrir Mantis, el compresor aparece primero. Tiene 2.547 horas, su último servicio fue a las 2.000 y el intervalo es de 500. El mantenimiento tocaba a las 2.500 horas, así que está vencido por 47. Aquí se ve el cálculo: el índice queda en cero.
 
-En la segunda prueba, con cinco participantes, el promedio fue de 268,3 segundos con Office y de 150,6 con Mantis: una reducción de 43,9 por ciento. Cuatro de los cinco participantes fueron más rápidos con Mantis; uno fue más lento. La mayor diferencia estuvo en el registro del mantenimiento: 189 segundos con Office frente a 110 con Mantis. Identificar la máquina vencida tomó menos de cinco segundos con ambos métodos.
+Registramos el servicio hecho a las 2.500 horas, con el técnico y la fuente. Mantis conserva el horómetro actual y programa el siguiente servicio a las 3.000 horas: quedan 453. Todo queda en el historial de la máquina.
 
-En cuanto a errores, en la segunda prueba se observaron dos con Office y uno con Mantis. El análisis conserva el conteo confirmado y no atribuye causas que no quedaron registradas de forma sistemática.
+Mantis también guía casos de análisis RCM. Su puerta de calidad revisa que el caso esté completo, pero la decisión final siempre la valida una persona.
 
-Por el tamaño de las muestras, estos resultados son preliminares y no permiten generalizar a toda la universidad.
+**En pantalla (grabación de la app, en este orden)**
 
-**Visuales**
+1. Centro operativo: tarjeta del compresor, «vencido por 47 h».
+2. «Abrir máquina» → abrir **«¿Cómo se calcula?»** (muestra (2.500 − 2.547) ÷ 500 × 100 = 0).
+3. «Servicio» → horas 2.500, técnico, trabajo y fuente → «Guardar mantenimiento».
+4. Resultado: «453 h restantes · Programado a las 3.000 h».
+5. «Abrir ficha completa» → pestaña «Historial».
+6. «Caso RCM» → mostrar la puerta de calidad unos 5 segundos.
 
-- `graficas/resumen_dos_pruebas.png` mientras se narran los dos promedios.
+## 4. Metodología: el experimento · 2:25–2:50
+
+**Narración**
+
+Para evaluarlo hicimos una comparación pareada: cada estudiante hizo las mismas tres tareas con archivos de Office y con Mantis. Ubicar la máquina vencida, registrar el mantenimiento y confirmar los datos. Medimos el tiempo de cada tarea y anotamos los errores. Hicimos una prueba piloto con tres participantes y una segunda prueba con cinco, con datos simulados.
+
+**En pantalla**
+
+- Foto propia de un participante con Office y otra con Mantis (sin mostrar caras si no hay autorización).
+- Esquema de las tres tareas.
+
+## 5. Resultados e impacto · 2:50–3:45
+
+**Narración**
+
+En la prueba piloto, el tiempo promedio bajó de 116,7 segundos con Office a 68,4 con Mantis: una reducción del 41,3 por ciento. Los tres participantes fueron más rápidos.
+
+En la segunda prueba, bajó de 268,3 a 150,6 segundos: una reducción del 43,9 por ciento. Cuatro de los cinco participantes fueron más rápidos con Mantis; uno fue más lento, y lo mantuvimos en el análisis. La mayor diferencia estuvo en el registro del mantenimiento: 189 segundos con Office frente a 110 con Mantis. Hubo dos errores con Office y uno con Mantis.
+
+Estos resultados son preliminares. Las muestras son pequeñas, los datos fueron simulados y en la segunda prueba todos usaron primero Office, así que parte de la mejora puede deberse a que ya conocían la tarea.
+
+**En pantalla**
+
+- `graficas/resumen_dos_pruebas.png` mientras se narran los promedios.
 - `graficas/prueba2_tiempo_por_participante.png` al decir «cuatro de los cinco».
 - `graficas/prueba2_tiempo_por_tarea.png` al hablar del registro.
 - `graficas/prueba2_errores.png` al hablar de errores.
-- Texto en pantalla: «n = 3 y n = 5 · datos simulados · evidencia preliminar».
+- Texto fijo abajo: «n = 3 y n = 5 · datos simulados · evidencia preliminar».
 
-## 3:52–4:20 · Conclusiones
-
-**Narración**
-
-En las dos pruebas, Mantis redujo en más de un cuarenta por ciento el tiempo promedio para consultar, registrar y confirmar un mantenimiento dentro del escenario evaluado, y la ventaja se concentró en el registro. El estudio tiene límites claros: muestras pequeñas, datos simulados y un solo equipo. Además, el orden de los métodos no se alternó. Por eso todavía no demuestra una implementación institucional. Su principal aporte es reunir la información, orientar la prioridad preventiva y conservar la trazabilidad de cada mantenimiento.
-
-## 4:20–4:40 · Futuro y cierre
+## 6. Conclusiones, sostenibilidad y futuro · 3:45–4:30
 
 **Narración**
 
-La siguiente fase es validar Mantis con los responsables de laboratorio, cargar datos reales de las máquinas y repetir la prueba alternando el orden de los métodos y con más participantes. Mantis busca convertir registros dispersos en información útil para cuidar los equipos de los laboratorios.
+En las dos pruebas, Mantis redujo en más de un cuarenta por ciento el tiempo para consultar y registrar un mantenimiento. Su aporte es reunir la información, mostrar qué atender primero y dejar evidencia de cada intervención.
 
-**Visuales**
+Un mantenimiento preventivo a tiempo alarga la vida útil de los equipos, evita fallas y reparaciones costosas y reduce el uso de papel. Por eso Mantis aporta a los Objetivos de Desarrollo Sostenible 9, industria e innovación, y 12, consumo responsable. El siguiente paso es probarlo con los responsables del laboratorio, cargar datos reales y repetir el estudio con más participantes, alternando el orden de los métodos.
 
-- Fotografía del laboratorio, solo con autorización.
-- Logo de Mantis.
-- Créditos y agradecimiento breve.
+**En pantalla**
+
+- Iconos de los ODS 9 y 12.
+- Foto del laboratorio, solo con autorización.
+
+## 7. Cierre · 4:30–4:42
+
+**Narración**
+
+Agradezco a [docente asesor] y a los compañeros que participaron en las pruebas. Mantis: información clara para cuidar las máquinas con las que aprendemos.
+
+**En pantalla**
+
+- Logo de Mantis, el link y créditos.
 
 ---
+
+## Antes de grabar
+
+- **Usa una ventana de incógnito.** Así Mantis arranca con los datos de demostración limpios: compresor vencido por 47 h.
+- **Abre «¿Cómo se calcula?» antes de registrar el servicio.** Después del registro, la fecha estimada aparece como «sin datos» porque el servicio queda con la fecha de hoy.
+- **No menciones la fecha estimada exacta.** Cambia con el día en que se abra la app.
+- **Graba la pantalla en 1920×1080** si es posible. En Windows: Win + G (Xbox Game Bar) u OBS.
+- **Graba la voz aparte,** en un lugar silencioso, y une audio y video al editar.
 
 ## Cifras que deben coincidir en video, informe y póster
 
@@ -103,23 +123,15 @@ La siguiente fase es validar Mantis con los responsables de laboratorio, cargar 
 |---|---:|---:|
 | Promedio Office | 116,66 s | 268,32 s |
 | Promedio Mantis | 68,43 s | 150,55 s |
-| Diferencia promedio | 48,23 s | 117,77 s |
 | Reducción promedio | 41,34 % | 43,89 % |
-| Mediana Office / Mantis | — | 207,67 s / 113,45 s |
 | Más rápidos con Mantis | 3 de 3 | 4 de 5 |
-| Errores Office / Mantis | 1 / 0 | 2 / 1 |
-
-Detalle por participante de la segunda prueba: `resultados_prueba2_5_participantes.csv`.
-
-**Cómo se calcularon los tiempos de la segunda prueba.** Las marcas son tiempos acumulados del cronómetro. En P01, P04 y P05 el cronómetro siguió corriendo de Office a Mantis, así que el tiempo de Mantis es la marca final menos la marca final de Office. En P03 el cronómetro se reinició antes de Mantis. En P02 el cronómetro de Office se reinició dos veces y se sumaron los tres tramos. El participante más lento con Mantis (P02) se conserva en el análisis.
-
-**Nota sobre los nombres.** P01–P03 de la prueba piloto y P01–P05 de la segunda prueba son personas distintas. En el informe y el póster conviene renombrar la segunda prueba (por ejemplo, S01–S05) para no confundirlas.
+| Registro (Office / Mantis) | — | 189,41 s / 110,20 s |
+| Errores (Office / Mantis) | 1 / 0 | 2 / 1 |
 
 ## Control antes de publicar
 
-- Duración menor o igual a cinco minutos.
-- Las cifras coinciden con la tabla de arriba.
+- Dura menos de 5 minutos.
+- Las cifras coinciden con la tabla.
 - No aparece información personal de los participantes.
-- Las capturas no muestran datos simulados presentados como reales.
-- La narración distingue entre prototipo, demostración y evidencia validada.
-- El enlace final es público y el QR del póster funciona desde otro dispositivo.
+- Las capturas muestran datos de demostración identificados como tales.
+- El video es público por enlace y el QR del póster abre el video correcto desde otro celular.
