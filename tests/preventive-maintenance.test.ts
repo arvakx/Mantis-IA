@@ -55,3 +55,10 @@ void test('un plan incompleto no inventa un vencimiento', () => {
     null,
   );
 });
+
+void test('un vencimiento guardado manda sobre el cálculo, para que cambiar la frecuencia no lo mueva', () => {
+  const base = { trigger: 'calendar' as const, intervalDays: 60, lastCompletedAt: '2026-01-01' };
+  assert.equal(calculatePreventiveSchedule(base).nextDueAt, '2026-03-02');
+  assert.equal(calculatePreventiveSchedule({ ...base, dueAt: '2026-01-31' }).nextDueAt, '2026-01-31');
+  assert.equal(calculatePreventiveSchedule({ ...base, trigger: 'usage', intervalUsage: 100, lastCompletedUsage: 10, dueAt: '2026-01-31' }).nextDueAt, null);
+});

@@ -208,6 +208,7 @@ export const preventivePlans = sqliteTable(
       .notNull()
       .default('draft'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    currentVersion: integer('current_version').notNull().default(1),
     ...timestamps,
   },
   table => [
@@ -215,6 +216,30 @@ export const preventivePlans = sqliteTable(
     index('preventive_plans_due_usage_idx').on(table.nextDueUsage),
     index('preventive_plans_due_date_idx').on(table.nextDueAt),
   ],
+);
+
+// Cada edición de un plan crea una versión nueva; las versiones nunca se modifican.
+export const planVersions = sqliteTable(
+  'plan_versions',
+  {
+    id: text('id').primaryKey(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => preventivePlans.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    procedure: text('procedure').notNull().default(''),
+    checklist: text('checklist').notNull().default('[]'),
+    triggerType: text('trigger_type', { enum: ['usage', 'calendar', 'whichever_first'] }).notNull(),
+    intervalUsage: real('interval_usage'),
+    intervalDays: integer('interval_days'),
+    scheduleBasis: text('schedule_basis').notNull().default('completion'),
+    source: text('source').notNull().default(''),
+    changeNote: text('change_note').notNull().default(''),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+  },
+  table => [uniqueIndex('plan_versions_plan_version_unique').on(table.planId, table.version)],
 );
 
 export const rcmCases = sqliteTable(
@@ -279,6 +304,9 @@ export const workOrders = sqliteTable(
     procedure: text('procedure').notNull().default(''),
     blockReason: text('block_reason').notNull().default(''),
     version: integer('version').notNull().default(0),
+    // Versión exacta del plan con la que nació la orden y copia de su lista de verificación.
+    planVersion: integer('plan_version'),
+    checklist: text('checklist').notNull().default('[]'),
     status: text('status', {
       enum: ['open', 'assigned', 'in_progress', 'blocked', 'completed', 'validated', 'cancelled'],
     })
@@ -315,6 +343,7 @@ export const maintenanceExecutions = sqliteTable(
     observations: text('observations').notNull().default(''),
     source: text('source').notNull(),
     resetsPlan: integer('resets_plan', { mode: 'boolean' }).notNull().default(false),
+    checklistResults: text('checklist_results').notNull().default('[]'),
     validationStatus: text('validation_status', { enum: ['pending', 'validated', 'rejected'] })
       .notNull()
       .default('pending'),

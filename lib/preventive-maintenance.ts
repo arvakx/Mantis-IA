@@ -9,6 +9,9 @@ export type PreventivePlanInput = {
   lastCompletedAt?: string | null;
   leadUsage?: number;
   leadDays?: number;
+  /** Vencimientos ya guardados: si existen, mandan sobre el cálculo (así editar la frecuencia no mueve el vencimiento en curso). */
+  dueUsage?: number | null;
+  dueAt?: string | null;
 };
 
 export type PreventiveSchedule = {
@@ -35,10 +38,11 @@ export function calculatePreventiveSchedule(plan: PreventivePlanInput): Preventi
   const usageEnabled = plan.trigger !== 'calendar';
   const calendarEnabled = plan.trigger !== 'usage';
 
-  const nextDueUsage =
+  const calculatedUsage =
     usageEnabled && isPositive(plan.intervalUsage) && typeof plan.lastCompletedUsage === 'number'
       ? plan.lastCompletedUsage + plan.intervalUsage
       : null;
+  const nextDueUsage = usageEnabled && typeof plan.dueUsage === 'number' ? plan.dueUsage : calculatedUsage;
 
   const completedAt = parseDay(plan.lastCompletedAt);
   let nextDueAt: string | null = null;
@@ -47,6 +51,7 @@ export function calculatePreventiveSchedule(plan: PreventivePlanInput): Preventi
     nextDueAt = formatDay(completedAt);
   }
 
+  if (calendarEnabled && plan.dueAt && parseDay(plan.dueAt)) nextDueAt = plan.dueAt.slice(0, 10);
   return { nextDueUsage, nextDueAt };
 }
 

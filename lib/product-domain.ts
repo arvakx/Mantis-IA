@@ -21,10 +21,12 @@ export type OperationalPlan = {
   trigger_type: PreventiveTrigger; interval_usage: number | null; interval_days: number | null;
   last_completed_usage: number | null; last_completed_at: string | null; lead_usage: number; lead_days: number;
   current_value: number | null; last_reading_at: string | null; reading_max_age_days: number;
+  next_due_usage?: number | null; next_due_at?: string | null;
 };
 export function planAssessment(p: OperationalPlan, today: string) {
   const input = { trigger: p.trigger_type, intervalUsage: p.interval_usage, intervalDays: p.interval_days,
-    lastCompletedUsage: p.last_completed_usage, lastCompletedAt: p.last_completed_at, leadUsage: p.lead_usage, leadDays: p.lead_days };
+    lastCompletedUsage: p.last_completed_usage, lastCompletedAt: p.last_completed_at, leadUsage: p.lead_usage, leadDays: p.lead_days,
+    dueUsage: p.next_due_usage ?? null, dueAt: p.next_due_at ?? null };
   const schedule = calculatePreventiveSchedule(input); const reasons: string[] = [];
   if (p.trigger_type !== 'calendar') {
     if (schedule.nextDueUsage === null || p.current_value === null) reasons.push('Falta lectura o base de uso');

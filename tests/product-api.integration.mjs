@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 const base = process.env.MANTIS_TEST_URL || 'http://127.0.0.1:5185';
-assert.equal(new URL(base).hostname,'127.0.0.1');
+assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const stamp=Date.now(); const password='Mantis-Local-QA-2026!';
 async function account(name) {
   const email=`${name}-${stamp}@example.test`;

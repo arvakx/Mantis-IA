@@ -7,6 +7,7 @@ import { findProductWorkspace } from '@/lib/server/product-access';
 import { canTransitionWorkOrder, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
+import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
 
 // Filas de D1 sin tipo fijo: el esquema vive en la base de datos.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -25,6 +26,9 @@ function failure(e: unknown) {
   if (e instanceof Error && /UNIQUE constraint/.test(e.message)) return Response.json({ error: 'Ya existe un registro con ese código. Actualiza la lista.' }, { status: 409 });
   console.error('Mantis operation failed', e); return Response.json({ error: 'No fue posible guardar. Tus datos anteriores se conservan; vuelve a intentarlo.' }, { status: 500 });
 }
+function checklistOf(value: unknown): ChecklistStep[] {
+  try { return sanitizeChecklist(value); } catch (e) { if (e instanceof ChecklistError) throw new Problem(e.message); throw e; }
+}
 async function identity() { const user = await getMantisUser(); assert(user, 'Inicia sesión.', 401); return user; }
 async function scope() {
   const user = await identity(); const workspace = await findProductWorkspace(user);
@@ -38,14 +42,22 @@ function audit(w: Scope, entity: string, id: string, action: string, payload: un
 }
 async function assetIn(w: Scope, id: string) { const a = await first('SELECT * FROM assets WHERE id=? AND laboratory_id=?', [id, w.laboratoryId]); assert(a, 'Equipo no encontrado.', 404); return a; }
 const assetSelect = `SELECT a.*,m.id AS meter_id,m.type AS meter_type,m.unit,m.current_value,m.last_reading_at FROM assets a LEFT JOIN meters m ON m.asset_id=a.id`;
-const planSelect = `SELECT p.*,a.code AS asset_code,a.name AS asset_name,a.location,m.current_value,m.unit,m.last_reading_at FROM preventive_plans p JOIN assets a ON a.id=p.asset_id LEFT JOIN meters m ON m.asset_id=a.id`;
-const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id`;
+const planSelect = `SELECT p.*,a.code AS asset_code,a.name AS asset_name,a.location,m.current_value,m.unit,m.last_reading_at,(SELECT v.checklist FROM plan_versions v WHERE v.plan_id=p.id AND v.version=p.current_version) AS checklist FROM preventive_plans p JOIN assets a ON a.id=p.asset_id LEFT JOIN meters m ON m.asset_id=a.id`;
+const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status,e.checklist_results FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id`;
+
+const VERSION_INSERT = 'INSERT INTO plan_versions (id,plan_id,version,title,procedure,checklist,trigger_type,interval_usage,interval_days,schedule_basis,source,change_note,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
 
 export async function GET(request: Request) {
   try {
     const user = await identity(); const w = await findProductWorkspace(user);
     if (!w) return Response.json({ user, workspace: null });
     const url = new URL(request.url), view = url.searchParams.get('view') ?? 'work';
+    const versionsOf = text(url.searchParams.get('planVersions'), 80);
+    if (versionsOf) {
+      const versions = await rows('SELECT v.id,v.version,v.title,v.procedure,v.checklist,v.trigger_type,v.interval_usage,v.interval_days,v.schedule_basis,v.source,v.change_note,v.created_at,u.full_name AS author FROM plan_versions v JOIN preventive_plans p ON p.id=v.plan_id JOIN assets a ON a.id=p.asset_id LEFT JOIN users u ON u.id=v.created_by_user_id WHERE v.plan_id=? AND a.laboratory_id=? ORDER BY v.version DESC', [versionsOf, w.laboratoryId]);
+      assert(versions.length, 'Plan no encontrado.', 404);
+      return Response.json({ versions }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const q = text(url.searchParams.get('q'), 100), assetId = text(url.searchParams.get('asset'), 80);
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
     const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
@@ -183,21 +195,61 @@ export async function POST(request: Request) {
       const basis=p.scheduleBasis==='fixed'?'fixed':'completion';
       assert(basis!=='fixed'||(trigger==='calendar'&&lastCompletedAt),'El calendario fijo requiere fecha base y criterio por calendario.');
       const schedule=calculatePreventiveSchedule({trigger,intervalUsage,lastCompletedUsage,intervalDays,lastCompletedAt}); const id=crypto.randomUUID();
+      const title=required(p.title,'la tarea'), procedure=required(p.procedure,'el procedimiento',4000), source=required(p.source,'la fuente',500), checklist=checklistOf(p.checklist);
       await db().batch([
-        stmt('INSERT INTO preventive_plans (id,asset_id,title,procedure,schedule_basis,reading_max_age_days,trigger_type,interval_usage,interval_days,last_completed_usage,last_completed_at,next_due_usage,next_due_at,lead_usage,lead_days,source,data_status,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,a.id,required(p.title,'la tarea'),required(p.procedure,'el procedimiento',4000),basis,Math.max(1,Math.min(365,optionalNumber(p.readingMaxAgeDays)??30)),trigger,intervalUsage,intervalDays,lastCompletedUsage,lastCompletedAt,schedule.nextDueUsage,schedule.nextDueAt,optionalNumber(p.leadUsage)??0,optionalNumber(p.leadDays)??7,required(p.source,'la fuente',500),'validated',1,ts,ts]),
-        audit(w,'asset',a.id,'plan.approved',{planId:id,title:p.title,source:p.source}),
+        stmt('INSERT INTO preventive_plans (id,asset_id,title,procedure,schedule_basis,reading_max_age_days,trigger_type,interval_usage,interval_days,last_completed_usage,last_completed_at,next_due_usage,next_due_at,lead_usage,lead_days,source,data_status,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,a.id,title,procedure,basis,Math.max(1,Math.min(365,optionalNumber(p.readingMaxAgeDays)??30)),trigger,intervalUsage,intervalDays,lastCompletedUsage,lastCompletedAt,schedule.nextDueUsage,schedule.nextDueAt,optionalNumber(p.leadUsage)??0,optionalNumber(p.leadDays)??7,source,'validated',1,ts,ts]),
+        stmt(VERSION_INSERT,[crypto.randomUUID(),id,1,title,procedure,JSON.stringify(checklist),trigger,intervalUsage,intervalDays,basis,source,'Versión inicial',w.userId,ts]),
+        audit(w,'asset',a.id,'plan.approved',{planId:id,title,source,version:1,checklistSteps:checklist.length}),
       ]); return Response.json({ok:true});
     }
+    if(p.action==='update_plan') {
+      manager(w);
+      const plan=await first('SELECT p.* FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE p.id=? AND a.laboratory_id=? AND p.active=1',[text(p.planId),w.laboratoryId]);
+      assert(plan,'Plan no encontrado.',404);
+      assert(Number(p.expectedVersion)===plan.current_version,'Otra persona editó este plan. Actualiza y revisa antes de guardar.',409);
+      const trigger=p.triggerType; assert(['usage','calendar','whichever_first'].includes(trigger),'Criterio inválido.');
+      const intervalUsage=optionalNumber(p.intervalUsage), intervalDays=optionalNumber(p.intervalDays);
+      if(trigger!=='calendar') { assert(intervalUsage && intervalUsage>0,'Indica el intervalo de uso.'); assert(await first('SELECT id FROM meters WHERE asset_id=?',[plan.asset_id]),'Este equipo no tiene contador. Utiliza un plan por calendario.'); }
+      if(trigger!=='usage') assert(intervalDays && Number.isInteger(intervalDays) && intervalDays>0,'Indica un intervalo de días entero.');
+      const basis=p.scheduleBasis==='fixed'?'fixed':'completion';
+      assert(basis!=='fixed'||(trigger==='calendar'&&plan.last_completed_at&&plan.next_due_at),'El calendario fijo requiere criterio por calendario y una fecha base ya registrada.');
+      const after:PlanSnapshot={title:required(p.title,'la tarea'),procedure:required(p.procedure,'el procedimiento',4000),checklist:checklistOf(p.checklist),triggerType:trigger,intervalUsage:trigger==='calendar'?null:intervalUsage,intervalDays:trigger==='usage'?null:intervalDays,scheduleBasis:basis,source:required(p.source,'la fuente',500)};
+      const current=await first('SELECT checklist FROM plan_versions WHERE plan_id=? AND version=?',[plan.id,plan.current_version]);
+      const before:PlanSnapshot={title:plan.title,procedure:plan.procedure,checklist:parseChecklist(current?.checklist),triggerType:plan.trigger_type,intervalUsage:plan.trigger_type==='calendar'?null:plan.interval_usage,intervalDays:plan.trigger_type==='usage'?null:plan.interval_days,scheduleBasis:plan.schedule_basis,source:plan.source};
+      const fields=changedFields(before,after); assert(fields.length,'No hay cambios para guardar.');
+      const changeNote=required(p.changeNote,'la nota del cambio (qué cambió y por qué)',500);
+      // El vencimiento ya calculado no se mueve: la frecuencia nueva rige desde el siguiente cierre validado.
+      const sched=calculatePreventiveSchedule({trigger,intervalUsage:after.intervalUsage,intervalDays:after.intervalDays,lastCompletedUsage:plan.last_completed_usage,lastCompletedAt:plan.last_completed_at});
+      const nextUsage=trigger==='calendar'?null:(plan.next_due_usage??sched.nextDueUsage), nextAt=trigger==='usage'?null:(plan.next_due_at??sched.nextDueAt);
+      const version=plan.current_version+1;
+      const result=await db().batch([
+        stmt('UPDATE preventive_plans SET title=?,procedure=?,schedule_basis=?,trigger_type=?,interval_usage=?,interval_days=?,next_due_usage=?,next_due_at=?,source=?,current_version=?,updated_at=? WHERE id=? AND current_version=? AND active=1',[after.title,after.procedure,basis,trigger,after.intervalUsage,after.intervalDays,nextUsage,nextAt,after.source,version,ts,plan.id,plan.current_version]),
+        stmt(VERSION_INSERT.replace(' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',' SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1'),[crypto.randomUUID(),plan.id,version,after.title,after.procedure,JSON.stringify(after.checklist),trigger,after.intervalUsage,after.intervalDays,basis,after.source,changeNote,w.userId,ts]),
+        audit(w,'asset',plan.asset_id,'plan.updated',{planId:plan.id,title:after.title,version,fields,note:changeNote},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'Otra persona editó este plan. Actualiza y revisa antes de guardar.',409);
+      return Response.json({ok:true,version});
+    }
+    if(p.action==='set_plan_active') {
+      manager(w); const active=p.active===true;
+      const plan=await first('SELECT p.* FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE p.id=? AND a.laboratory_id=?',[text(p.planId),w.laboratoryId]); assert(plan,'Plan no encontrado.',404);
+      const reason=active?text(p.reason,500):required(p.reason,'el motivo para desactivar el plan',500);
+      const result=await db().batch([
+        stmt('UPDATE preventive_plans SET active=?,updated_at=? WHERE id=? AND active=?',[active?1:0,ts,plan.id,active?0:1]),
+        audit(w,'asset',plan.asset_id,active?'plan.reactivated':'plan.deactivated',{planId:plan.id,title:plan.title,reason},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'El plan ya estaba en ese estado.',409);
+      return Response.json({ok:true});
+    }
     if(p.action==='create_order' || p.action==='report_incident') {
-      writer(w); let plan:Row|null=null; let a:Row;
+      writer(w); let plan:Row|null=null; let a:Row; let planChecklist='[]';
       if(p.action==='create_order') {
         manager(w); plan=await first('SELECT p.* FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE p.id=? AND a.laboratory_id=? AND p.active=1',[text(p.planId),w.laboratoryId]);
         assert(plan,'Plan no encontrado.',404); a=await assetIn(w,plan.asset_id);
+        planChecklist=(await first('SELECT checklist FROM plan_versions WHERE plan_id=? AND version=?',[plan.id,plan.current_version]))?.checklist??'[]';
       } else a=await assetIn(w,text(p.assetId));
       const id=crypto.randomUUID(), code=`OT-${id.slice(0,8).toUpperCase()}`;
       const result=await db().batch([
-        stmt(`INSERT INTO work_orders (id,organization_id,laboratory_id,asset_id,preventive_plan_id,code,type,status,priority,task,procedure,due_at,due_meter_value,requested_by_user_id,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM work_orders WHERE preventive_plan_id=? AND status NOT IN ('validated','cancelled'))`,[id,w.organizationId,w.laboratoryId,a.id,plan?.id??null,code,plan?'preventive':'incident','open',['critical','high'].includes(p.priority)?p.priority:'medium',plan?.title??required(p.task,'el hallazgo',1000),plan?.procedure??'',plan?.next_due_at??null,plan?.next_due_usage??null,w.userId,ts,ts,plan?.id??null]),
-        audit(w,'work_order',id,'order.created',{code,asset:a.code},'WHERE changes()=1'),
+        stmt(`INSERT INTO work_orders (id,organization_id,laboratory_id,asset_id,preventive_plan_id,code,type,status,priority,task,procedure,due_at,due_meter_value,requested_by_user_id,created_at,updated_at,plan_version,checklist) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM work_orders WHERE preventive_plan_id=? AND status NOT IN ('validated','cancelled'))`,[id,w.organizationId,w.laboratoryId,a.id,plan?.id??null,code,plan?'preventive':'incident','open',['critical','high'].includes(p.priority)?p.priority:'medium',plan?.title??required(p.task,'el hallazgo',1000),plan?.procedure??'',plan?.next_due_at??null,plan?.next_due_usage??null,w.userId,ts,ts,plan?.current_version??null,planChecklist,plan?.id??null]),
+        audit(w,'work_order',id,'order.created',{code,asset:a.code,planVersion:plan?.current_version??null},'WHERE changes()=1'),
       ]); assert(result[0].meta.changes,'Este plan ya tiene una orden pendiente.',409); return Response.json({ok:true});
     }
     if(p.action==='order_action') return await mutateOrder(w,p);
@@ -218,10 +270,11 @@ async function mutateOrder(w:Scope,p:Row) {
   if(op==='start'&&!assignee) assignee=w.userId;
   const reason=['block','return','cancel'].includes(op)?required(p.reason,'el motivo',1000):'';
   const ts=now(), eventId=crypto.randomUUID(); const guarded=`EXISTS (SELECT 1 FROM audit_events WHERE id='${eventId}')`;
+  const checklistResults=op==='complete'?normalizeResults(parseChecklist(o.checklist),p.checklistResults):[];
   const previousExecution=['complete','return'].includes(op)?await first('SELECT performed_at,meter_value,technician_name,work_summary,parts_used,observations,validation_status FROM maintenance_executions WHERE work_order_id=?',[o.id]):null;
   const changes:D1PreparedStatement[]=[
     stmt('UPDATE work_orders SET status=?,assigned_user_id=?,block_reason=?,version=version+1,updated_at=? WHERE id=? AND laboratory_id=? AND version=? AND status=?',[target,assignee,reason,ts,o.id,w.laboratoryId,p.version,o.status]),
-    stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue)}}:{})})]),
+    stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue),checklistResults}}:{})})]),
   ];
   if(op==='complete') {
     const performedDay=validDay(p.performedDay); assert(performedDay && performedDay<=dayInZone() && performedDay>='2000-01-01','Fecha de ejecución inválida.');
@@ -231,9 +284,10 @@ async function mutateOrder(w:Scope,p:Row) {
       assert(value!==null,'Indica la lectura durante el servicio.'); const meter=await first('SELECT * FROM meters WHERE asset_id=?',[o.asset_id]);
       assert(meter && value<=meter.current_value && value>=(plan.last_completed_usage??0),'Registra primero la lectura actual del equipo; la del servicio debe estar dentro del ciclo.');
     }
+    const problems=checklistProblems(parseChecklist(o.checklist),checklistResults); assert(!problems.length,problems.join(' '));
     const evidenceCount=await first('SELECT COUNT(*) AS n FROM evidence WHERE work_order_id=? AND object_key IS NOT NULL',[o.id]);
     assert(Number(evidenceCount?.n)>0,'Adjunta una fotografía o informe antes de enviar a revisión.');
-    changes.push(stmt(`INSERT INTO maintenance_executions (id,work_order_id,performed_at,meter_value,technician_user_id,technician_name,work_summary,parts_used,observations,source,resets_plan,validation_status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guarded} ON CONFLICT(work_order_id) DO UPDATE SET performed_at=excluded.performed_at,meter_value=excluded.meter_value,technician_user_id=excluded.technician_user_id,technician_name=excluded.technician_name,work_summary=excluded.work_summary,parts_used=excluded.parts_used,observations=excluded.observations,source=excluded.source,resets_plan=excluded.resets_plan,validation_status='pending',updated_at=excluded.updated_at`,[crypto.randomUUID(),o.id,`${performedDay}T12:00:00-05:00`,value,w.userId,required(p.technicianName,'el ejecutor'),required(p.workSummary,'el trabajo realizado',4000),text(p.partsUsed,1000),text(p.observations,2000),'Archivos adjuntos a la orden',plan?1:0,'pending',ts,ts]));
+    changes.push(stmt(`INSERT INTO maintenance_executions (id,work_order_id,performed_at,meter_value,technician_user_id,technician_name,work_summary,parts_used,observations,source,resets_plan,validation_status,created_at,updated_at,checklist_results) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guarded} ON CONFLICT(work_order_id) DO UPDATE SET performed_at=excluded.performed_at,meter_value=excluded.meter_value,technician_user_id=excluded.technician_user_id,technician_name=excluded.technician_name,work_summary=excluded.work_summary,parts_used=excluded.parts_used,observations=excluded.observations,source=excluded.source,resets_plan=excluded.resets_plan,checklist_results=excluded.checklist_results,validation_status='pending',updated_at=excluded.updated_at`,[crypto.randomUUID(),o.id,`${performedDay}T12:00:00-05:00`,value,w.userId,required(p.technicianName,'el ejecutor'),required(p.workSummary,'el trabajo realizado',4000),text(p.partsUsed,1000),text(p.observations,2000),'Archivos adjuntos a la orden',plan?1:0,'pending',ts,ts,JSON.stringify(checklistResults)]));
   }
   if(op==='return') changes.push(stmt(`UPDATE maintenance_executions SET validation_status='rejected',updated_at=? WHERE work_order_id=? AND ${guarded}`,[ts,o.id]));
   if(op==='validate') {
