@@ -59,7 +59,9 @@ assert.equal((await api(owner,null,'/api/product/workspace?view=assets')).total,
 for(let i=0;i<32;i++)await api(owner,{action:'report_incident',assetId:a.assetId,task:`Hallazgo de prueba ${i}`});
 work=await api(owner,null,'/api/product/workspace?view=work');assert.equal(work.total,32);assert.equal(work.stats.pending,32);assert.equal(work.items.length,25);
 assert.equal((await api(owner,null,'/api/product/workspace?view=work&page=2')).items.length,7);
-const exportR=await fetch(`${base}/api/product/workspace?view=work&export=1`,{headers:{cookie:owner.cookie}});assert.equal(exportR.status,200);assert.equal((await exportR.text()).trim().split('\r\n').length,33);
+const exportR=await fetch(`${base}/api/product/workspace?view=work&export=1`,{headers:{cookie:owner.cookie}});assert.equal(exportR.status,200);const csvText=await exportR.text();assert.equal(csvText.trim().split('\r\n').length,33);assert.ok(csvText.includes('Pendiente'),'el CSV debe traer estados en español');assert.ok(!/,(open|assigned|in_progress|blocked|completed),/.test(csvText),'el CSV no debe traer estados en inglés');
+await api(owner,null,'/api/product/workspace?view=inexistente',400);
+const single=await api(owner,null,`/api/product/workspace?order=${o.id}`);assert.equal(single.order.id,o.id);assert.equal(single.order.status,'validated');await api(outsider,null,`/api/product/workspace?order=${o.id}`,404);
 const empty=await api(outsider,null,'/api/product/workspace?view=assets');assert.equal(empty.total,0);
 const qr=await fetch(`${base}/feria`);assert.equal(qr.status,410);assert.ok(!(await qr.text()).includes('/product'));
 assert.equal((await fetch(`${base}/stand`)).status,410);

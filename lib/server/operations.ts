@@ -4,7 +4,7 @@ import { getMantisUser } from '@/lib/auth/session';
 import { hasValidOrigin } from '@/lib/auth/request';
 import { sha256, createSessionToken } from '@/lib/auth/password';
 import { findProductWorkspace } from '@/lib/server/product-access';
-import { canTransitionWorkOrder, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
+import { canTransitionWorkOrder, workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
@@ -58,6 +58,13 @@ export async function GET(request: Request) {
       assert(versions.length, 'Plan no encontrado.', 404);
       return Response.json({ versions }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    assert(['work', 'assets', 'plans', 'history'].includes(view), 'Vista no válida.', 400);
+    const oneOrder = text(url.searchParams.get('order'), 80);
+    if (oneOrder) {
+      const order = await first(`${orderSelect} WHERE o.id=? AND o.laboratory_id=?`, [oneOrder, w.laboratoryId]);
+      assert(order, 'Orden no encontrada.', 404);
+      return Response.json({ order }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const q = text(url.searchParams.get('q'), 100), assetId = text(url.searchParams.get('asset'), 80);
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
     const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
@@ -88,7 +95,7 @@ export async function GET(request: Request) {
           try { let offset = 0; while (true) {
             const chunk = await rows(`${orderSelect} WHERE ${where} ${order} LIMIT 250 OFFSET ?`, [...values, offset]);
             if (!chunk.length) break;
-            controller.enqueue(enc.encode(chunk.map(r => [r.code,r.asset_code,r.task,r.status,r.due_at,r.technician_name ?? r.assigned_name,r.performed_at,r.work_summary].map(csvCell).join(',')).join('\r\n') + '\r\n'));
+            controller.enqueue(enc.encode(chunk.map(r => [r.code,r.asset_code,r.task,workOrderStatusLabel(r.status as WorkOrderStatus),r.due_at,r.technician_name ?? r.assigned_name,r.performed_at,r.work_summary].map(csvCell).join(',')).join('\r\n') + '\r\n'));
             offset += chunk.length;
           } controller.close(); } catch (e) { controller.error(e); }
         }});
