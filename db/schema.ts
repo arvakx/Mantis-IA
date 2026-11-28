@@ -109,6 +109,8 @@ export const memberships = sqliteTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     laboratoryId: text('laboratory_id').references(() => laboratories.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ['owner', 'manager', 'technician', 'viewer'] }).notNull(),
+    // Preferencia personal: recibir avisos por correo (asignaciones y resumen de vencidos).
+    notifyEmail: integer('notify_email', { mode: 'boolean' }).notNull().default(true),
     ...timestamps,
   },
   table => [
@@ -397,6 +399,38 @@ export const auditEvents = sqliteTable(
   table => [
     index('audit_events_entity_idx').on(table.entityType, table.entityId),
     index('audit_events_organization_occurred_idx').on(table.organizationId, table.occurredAt),
+  ],
+);
+
+// Bandeja de salida de avisos por correo. Cada aviso tiene una clave única para no repetirse.
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    laboratoryId: text('laboratory_id')
+      .notNull()
+      .references(() => laboratories.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['assignment', 'overdue_digest'] }).notNull(),
+    toEmail: text('to_email').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    sentAt: text('sent_at'),
+  },
+  table => [
+    uniqueIndex('notifications_dedupe_unique').on(table.dedupeKey),
+    index('notifications_status_idx').on(table.status, table.createdAt),
+    index('notifications_laboratory_idx').on(table.laboratoryId, table.createdAt),
   ],
 );
 

@@ -65,3 +65,9 @@ Las pruebas de integración crean cuentas y datos sintéticos; solo aceptan `loc
 - Un equipo desactivado sale de la lista (casilla "Ver desactivados"), no genera órdenes ni hallazgos y conserva su historial.
   No se puede desactivar con órdenes abiertas. Se puede reactivar.
 - Prueba: `node tests/duties-and-assets.integration.mjs`.
+
+## Respaldos, carga y avisos
+
+Ver `docs/product/RESPALDOS_CARGA_Y_AVISOS.md`. Atajos: `npm run drill:backup` y `npm run drill:load`.
+Pruebas nuevas: `node tests/notifications.integration.mjs`. Después de añadir la migración 0005 hay que volver a
+aplicar las migraciones a la base local (ver arriba).

@@ -11,6 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint",
+    "drill:backup": "node scripts/drill/backup-drill.mjs",
+    "drill:load": "node scripts/drill/load-test.mjs",
     "test": "bun test",
     "format": "oxfmt"
   },

@@ -7,6 +7,7 @@ import { findProductWorkspace } from '@/lib/server/product-access';
 import { canTransitionWorkOrder, workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
+import { assignmentMessage, digestMessage, mailConfig, sendEmail, type DigestItem } from '@/lib/notifications';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
 
 // Filas de D1 sin tipo fijo: el esquema vive en la base de datos.
@@ -65,6 +66,12 @@ export async function GET(request: Request) {
       assert(order, 'Orden no encontrada.', 404);
       return Response.json({ order }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    if (url.searchParams.get('notifications') === '1') {
+      manager(w);
+      const counts = await first("SELECT COALESCE(SUM(status='pending'),0) AS pending, COALESCE(SUM(status='sent'),0) AS sent, COALESCE(SUM(status='failed'),0) AS failed FROM notifications WHERE laboratory_id=?", [w.laboratoryId]);
+      const recent = await rows('SELECT id,kind,to_email,subject,status,attempts,last_error,created_at,sent_at FROM notifications WHERE laboratory_id=? ORDER BY created_at DESC LIMIT 15', [w.laboratoryId]);
+      return Response.json({ configured: Boolean(mailConfig(mailEnv())), provider: mailConfig(mailEnv())?.provider ?? null, counts, recent }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const q = text(url.searchParams.get('q'), 100), assetId = text(url.searchParams.get('asset'), 80);
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
     const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
@@ -113,7 +120,8 @@ export async function GET(request: Request) {
       const events = await rows('SELECT action,occurred_at,payload FROM audit_events WHERE organization_id=? AND entity_id=? ORDER BY occurred_at DESC LIMIT 20', [w.organizationId, assetId]);
       detail = { equipment, plans: plans.map(p => ({ ...p, assessment: planAssessment(p as OperationalPlan, dayInZone(new Date(), w.timezone)) })), events };
     }
-    return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail }, { headers: { 'Cache-Control': 'no-store' } });
+    const mine = await first('SELECT notify_email FROM memberships WHERE user_id=? AND laboratory_id=?', [w.userId, w.laboratoryId]);
+    return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail, notifyEmail: Boolean(mine?.notify_email) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) { return failure(e); }
 }
 
@@ -233,6 +241,19 @@ export async function POST(request: Request) {
         audit(w,'asset',a.id,'plan.approved',{planId:id,title,source,version:1,checklistSteps:checklist.length}),
       ]); return Response.json({ok:true});
     }
+    if(p.action==='set_notifications') {
+      assert(w,'Configura o únete a un laboratorio.',409);
+      await stmt('UPDATE memberships SET notify_email=?,updated_at=? WHERE user_id=? AND laboratory_id=?',[p.enabled===true?1:0,ts,w.userId,w.laboratoryId]).run();
+      return Response.json({ok:true});
+    }
+    if(p.action==='generate_digest') {
+      manager(w);
+      return Response.json({ok:true,...await generateDigests({id:w.laboratoryId,organizationId:w.organizationId,name:w.laboratoryName,timezone:w.timezone},new URL(request.url).origin)});
+    }
+    if(p.action==='send_notifications') {
+      manager(w);
+      return Response.json({ok:true,...await deliverPending(w.laboratoryId)});
+    }
     if(p.action==='update_plan') {
       manager(w);
       const plan=await first('SELECT p.* FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE p.id=? AND a.laboratory_id=? AND p.active=1',[text(p.planId),w.laboratoryId]);
@@ -284,20 +305,94 @@ export async function POST(request: Request) {
         audit(w,'work_order',id,'order.created',{code,asset:a.code,planVersion:plan?.current_version??null},'WHERE changes()=1'),
       ]); assert(result[0].meta.changes,'Este plan ya tiene una orden pendiente.',409); return Response.json({ok:true});
     }
-    if(p.action==='order_action') return await mutateOrder(w,p);
+    if(p.action==='order_action') return await mutateOrder(w,p,new URL(request.url).origin);
     throw new Problem('Acción no disponible.');
   } catch(e) { return failure(e); }
 }
 
-async function mutateOrder(w:Scope,p:Row) {
+// ---------- Avisos por correo ----------
+const mailEnv = () => env as unknown as Record<string, unknown>;
+const NOTIFICATION_INSERT = 'INSERT OR IGNORE INTO notifications (id,organization_id,laboratory_id,user_id,kind,to_email,subject,body,dedupe_key,status,attempts,last_error,created_at) ';
+
+async function markDelivery(n: Row, result: { ok: true } | { ok: false; error: string }) {
+  if (result.ok) await stmt("UPDATE notifications SET status='sent',attempts=attempts+1,last_error='',sent_at=? WHERE id=?", [now(), n.id]).run();
+  else await stmt("UPDATE notifications SET status='failed',attempts=attempts+1,last_error=? WHERE id=?", [result.error, n.id]).run();
+}
+/** Envía los avisos pendientes (o fallidos con menos de 5 intentos). Sin servicio de correo configurado no envía nada. */
+async function deliverPending(laboratoryId: string | null, limit = 25) {
+  const config = mailConfig(mailEnv());
+  const scopeSql = laboratoryId ? 'AND laboratory_id=?' : '';
+  const scopeValues = laboratoryId ? [laboratoryId] : [];
+  if (!config) {
+    const waiting = await first(`SELECT COUNT(*) AS n FROM notifications WHERE status IN ('pending','failed') AND attempts<5 ${scopeSql}`, scopeValues);
+    return { configured: false, sent: 0, failed: 0, waiting: Number(waiting?.n ?? 0) };
+  }
+  const batch = await rows(`SELECT * FROM notifications WHERE status IN ('pending','failed') AND attempts<5 ${scopeSql} ORDER BY created_at LIMIT ?`, [...scopeValues, limit]);
+  let sent = 0, failed = 0;
+  for (const n of batch) {
+    const result = await sendEmail(config, { to: n.to_email, subject: n.subject, body: n.body });
+    await markDelivery(n, result); if (result.ok) sent++; else failed++;
+  }
+  return { configured: true, sent, failed, waiting: 0 };
+}
+async function deliverOne(id: string) {
+  const config = mailConfig(mailEnv()); if (!config) return;
+  const n = await first("SELECT * FROM notifications WHERE id=? AND status='pending'", [id]); if (!n) return;
+  await markDelivery(n, await sendEmail(config, { to: n.to_email, subject: n.subject, body: n.body }));
+}
+
+type DigestLab = { id: string; organizationId: string; name: string; timezone: string };
+/** Crea el resumen de vencidos de hoy para cada persona con avisos activos. Repetirlo el mismo día no duplica nada. */
+async function generateDigests(lab: DigestLab, origin: string) {
+  const today = dayInZone(new Date(), lab.timezone);
+  const members = await rows("SELECT m.user_id,m.role,u.email,u.full_name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND m.notify_email=1 AND u.status='active' AND m.role IN ('owner','manager','technician')", [lab.id]);
+  if (!members.length) return { created: 0, empty: 0, people: 0 };
+  const overduePlans: DigestItem[] = (await rows(`${planSelect} WHERE a.laboratory_id=? AND p.active=1 AND a.status='active' LIMIT 5000`, [lab.id]))
+    .filter(p => planAssessment(p as OperationalPlan, today).state === 'overdue')
+    .map(p => ({ title: p.title, asset: p.asset_code, due: p.next_due_at as string | null }))
+    .sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'));
+  const orders = await rows("SELECT o.task,o.due_at,o.assigned_user_id,a.code AS asset_code FROM work_orders o JOIN assets a ON a.id=o.asset_id WHERE o.laboratory_id=? AND o.status NOT IN ('validated','cancelled') AND o.due_at IS NOT NULL AND substr(o.due_at,1,10)<? ORDER BY o.due_at LIMIT 5000", [lab.id, today]);
+  const ts = now(); const statements: D1PreparedStatement[] = []; let empty = 0;
+  for (const m of members) {
+    const mine = m.role === 'technician';
+    const message = digestMessage({
+      labName: lab.name, name: m.full_name, today, appUrl: origin,
+      overduePlans: mine ? [] : overduePlans,
+      overdueOrders: orders.filter(o => !mine || o.assigned_user_id === m.user_id).map(o => ({ title: o.task, asset: o.asset_code, due: o.due_at as string | null })),
+    });
+    if (!message) { empty++; continue; }
+    statements.push(stmt(`${NOTIFICATION_INSERT}VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, [crypto.randomUUID(), lab.organizationId, lab.id, m.user_id, 'overdue_digest', m.email, message.subject, message.body, `digest:${lab.id}:${today}:${m.user_id}`, 'pending', 0, '', ts]));
+  }
+  let created = 0;
+  for (let i = 0; i < statements.length; i += 50) for (const r of await db().batch(statements.slice(i, i + 50))) created += r.meta.changes;
+  return { created, empty, people: members.length };
+}
+
+/** Ruta para un programador externo (cron): genera y envía los resúmenes de todos los laboratorios. Protegida por CRON_SECRET. */
+export async function notificationsCron(request: Request) {
+  try {
+    const secret = mailEnv().CRON_SECRET;
+    assert(typeof secret === 'string' && secret.length >= 16, 'Programador no configurado.', 404);
+    const given = request.headers.get('x-cron-secret') ?? '';
+    assert(await sha256(given) === await sha256(secret), 'No autorizado.', 401);
+    const origin = new URL(request.url).origin;
+    const labs = await rows("SELECT l.id,l.organization_id,l.name,l.timezone FROM laboratories l JOIN organizations o ON o.id=l.organization_id WHERE l.status='active' AND o.status='active'");
+    let created = 0;
+    for (const l of labs) created += (await generateDigests({ id: l.id, organizationId: l.organization_id, name: l.name, timezone: l.timezone }, origin)).created;
+    const delivery = await deliverPending(null, 200);
+    return Response.json({ laboratories: labs.length, created, ...delivery });
+  } catch (e) { return failure(e); }
+}
+
+async function mutateOrder(w:Scope,p:Row,origin:string) {
   writer(w); const o=await first('SELECT * FROM work_orders WHERE id=? AND laboratory_id=?',[text(p.orderId),w.laboratoryId]); assert(o,'Orden no encontrada.',404);
   const op=text(p.operation); const targets:Record<string,WorkOrderStatus>={assign:'assigned',start:'in_progress',block:'blocked',complete:'completed',validate:'validated',return:'in_progress',cancel:'cancelled'};
   const target=targets[op]; assert(target && canTransitionWorkOrder(o.status,target),'La orden cambió o no permite esta acción.',409);
   if(['assign','validate','return','cancel'].includes(op)) manager(w);
   else if(w.role==='technician') assert(o.assigned_user_id===w.userId,'Solo puedes ejecutar tus órdenes asignadas.',403);
-  let assignee=o.assigned_user_id; if(op==='assign') {
-    const member=await first("SELECT m.user_id FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND m.user_id=? AND m.role IN ('owner','manager','technician') AND u.status='active'",[w.laboratoryId,text(p.assignedUserId)]);
-    assert(member,'Selecciona un técnico del laboratorio.'); assignee=member.user_id;
+  let assignee=o.assigned_user_id; let assigneeInfo:Row|null=null; if(op==='assign') {
+    const member=await first("SELECT m.user_id,m.notify_email,u.email,u.full_name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND m.user_id=? AND m.role IN ('owner','manager','technician') AND u.status='active'",[w.laboratoryId,text(p.assignedUserId)]);
+    assert(member,'Selecciona un técnico del laboratorio.'); assignee=member.user_id; assigneeInfo=member;
   }
   if(op==='start'&&!assignee) assignee=w.userId;
   const reason=['block','return','cancel'].includes(op)?required(p.reason,'el motivo',1000):'';
@@ -317,6 +412,14 @@ async function mutateOrder(w:Scope,p:Row) {
     stmt('UPDATE work_orders SET status=?,assigned_user_id=?,block_reason=?,version=version+1,updated_at=? WHERE id=? AND laboratory_id=? AND version=? AND status=?',[target,assignee,reason,ts,o.id,w.laboratoryId,p.version,o.status]),
     stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(selfValidation?{selfValidation}:{}),...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue),checklistResults}}:{})})]),
   ];
+  let noticeId:string|null=null;
+  if(op==='assign'&&assigneeInfo&&assigneeInfo.notify_email&&assignee!==w.userId) {
+    // El aviso se guarda en la misma operación que la asignación; el envío es aparte y nunca la bloquea.
+    const asset=await first('SELECT code,name FROM assets WHERE id=?',[o.asset_id]); const by=await first('SELECT full_name FROM users WHERE id=?',[w.userId]);
+    const message=assignmentMessage({labName:w.laboratoryName,name:assigneeInfo.full_name,orderCode:o.code,task:o.task,assetCode:asset?.code??'',assetName:asset?.name??'',dueAt:o.due_at,assignedBy:by?.full_name??'El responsable',appUrl:origin});
+    noticeId=crypto.randomUUID();
+    changes.push(stmt(`${NOTIFICATION_INSERT}SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guarded}`,[noticeId,w.organizationId,w.laboratoryId,assignee,'assignment',assigneeInfo.email,message.subject,message.body,`assign:${o.id}:${assignee}:${o.version}`,'pending',0,'',ts]));
+  }
   if(op==='complete') {
     const performedDay=validDay(p.performedDay); assert(performedDay && performedDay<=dayInZone() && performedDay>='2000-01-01','Fecha de ejecución inválida.');
     const plan=o.preventive_plan_id?await first('SELECT * FROM preventive_plans WHERE id=?',[o.preventive_plan_id]):null;
@@ -345,6 +448,7 @@ async function mutateOrder(w:Scope,p:Row) {
     }
   }
   const result=await db().batch(changes); assert(result[0].meta.changes,'Otra persona actualizó esta orden. Actualiza y revisa antes de continuar.',409);
+  if(noticeId) await deliverOne(noticeId).catch(e=>console.error('Aviso pendiente de envío',e));
   return Response.json({ok:true});
 }
 

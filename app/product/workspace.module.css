@@ -41,3 +41,10 @@
 .checkView li small{grid-column:1/-1;color:#728574}
 .checkView li[data-answer=fail] strong{color:#b42318}
 .checkView li[data-answer=none] strong{color:#8a652c}
+.mailPanel{margin-top:22px;padding-top:16px;border-top:1px solid #e3e9e0}
+.mailPanel p{margin:8px 0}
+.mailList{list-style:none;padding:0;margin:12px 0}
+.mailList li{padding:8px 0;border-bottom:1px solid #e3e9e0;font-size:13px}
+.mailList small{display:block;color:#728574;margin-top:3px;overflow-wrap:anywhere}
+.mailToggle{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;padding:6px 4px;cursor:pointer}
+.mailToggle input{width:auto}

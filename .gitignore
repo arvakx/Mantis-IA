@@ -49,3 +49,7 @@ docs/feria/Video_Mantis_Feria_USTA_2026.mp4
 .DS_Store
 Thumbs.db
 
+
+# Secretos locales de wrangler (claves de correo, etc.)
+.dev.vars
+.dev.vars.*
