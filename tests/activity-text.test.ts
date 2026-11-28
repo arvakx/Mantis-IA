@@ -28,3 +28,11 @@ void test('datos dañados o acciones desconocidas no rompen nada', () => {
   assert.equal(describeEvent('algo.nuevo', '{"x":1}'), 'algo.nuevo');
   assert.equal(describeEvent('order.cancel', null), 'Orden cancelada.');
 });
+
+void test('eventos de equipos y de validación con excepción', () => {
+  assert.equal(describeEvent('asset.updated', JSON.stringify({ fields: ['nombre', 'ubicación'] })), 'Equipo editado. Cambió: nombre, ubicación.');
+  assert.equal(describeEvent('asset.deactivated', JSON.stringify({ reason: 'Baja' })), 'Equipo desactivado: Baja.');
+  assert.equal(describeEvent('asset.reactivated', '{}'), 'Equipo reactivado.');
+  assert.equal(describeEvent('order.validate', '{}'), 'Ejecución validada por el responsable.');
+  assert.match(describeEvent('order.validate', JSON.stringify({ selfValidation: 'Lab de una persona' })), /excepción del Propietario\). Motivo: Lab de una persona/);
+});

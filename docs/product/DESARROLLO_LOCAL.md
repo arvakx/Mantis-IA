@@ -56,3 +56,12 @@ Las pruebas de integración crean cuentas y datos sintéticos; solo aceptan `loc
 - El vencimiento ya calculado **no se mueve** al editar la frecuencia; la frecuencia nueva rige desde el siguiente cierre validado.
 - Un plan desactivado deja de generar órdenes; su historial se conserva.
 - No se puede enviar a revisión sin responder los pasos obligatorios; "no cumple" exige una nota.
+
+## Separación de funciones y equipos (resumen de reglas)
+
+- Quien ejecutó una orden no puede validarla. Excepción: el **Propietario** puede validar la suya con un motivo
+  obligatorio, que queda en el historial como "validada por quien la ejecutó". Un Responsable que no es Propietario nunca puede.
+- Editar un equipo (código, nombre, tipo, ubicación, fabricante, modelo, serie) usa control de versión para evitar pisar cambios ajenos.
+- Un equipo desactivado sale de la lista (casilla "Ver desactivados"), no genera órdenes ni hallazgos y conserva su historial.
+  No se puede desactivar con órdenes abiertas. Se puede reactivar.
+- Prueba: `node tests/duties-and-assets.integration.mjs`.

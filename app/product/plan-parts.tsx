@@ -102,6 +102,21 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
   </form>;
 }
 
+/** Bloque plegable para desactivar algo exigiendo un motivo. */
+export function DeactivateBox({ label, help, confirmText, saving, onConfirm }: {
+  label: string; help: string; confirmText: string; saving: boolean; onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  return <details className={styles.wide}>
+    <summary>{label}</summary>
+    <p>{help}</p>
+    <div className={styles.inline}>
+      <input aria-label="Motivo para desactivar" value={reason} onChange={e => setReason(e.target.value)} placeholder="Motivo (obligatorio)" />
+      <button type="button" disabled={saving || !reason.trim()} onClick={() => { if (window.confirm(confirmText)) onConfirm(reason); }}>{label}</button>
+    </div>
+  </details>;
+}
+
 /** Historial de versiones de un plan (de la más nueva a la más antigua). */
 export function VersionHistory({ planId, current }: { planId: string; current: number }) {
   const [versions, setVersions] = useState<Obj[] | null>(null);

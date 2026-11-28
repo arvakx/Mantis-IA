@@ -30,6 +30,9 @@ export function describeEvent(action: string, payload: unknown): string {
       const base = `Disponibilidad cambiada de «${availabilityLabel[str(d.from)] ?? str(d.from)}» a «${availabilityLabel[str(d.to)] ?? str(d.to)}».`;
       return str(d.note) ? `${base} Motivo: ${str(d.note)}` : base;
     }
+    case 'asset.updated': return `Equipo editado. Cambió: ${Array.isArray(d.fields) ? d.fields.map(str).filter(Boolean).join(', ') : 'datos'}.`;
+    case 'asset.deactivated': return withReason('Equipo desactivado', str(d.reason)) + '.';
+    case 'asset.reactivated': return 'Equipo reactivado.';
     case 'meter.reading': return `Lectura registrada: ${str(d.value)} (anterior: ${str(d.previous)}).`;
     case 'plan.approved': return `Plan «${str(d.title)}» aprobado (versión 1).`;
     case 'plan.updated': {
@@ -45,7 +48,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'order.start': return 'Trabajo iniciado o retomado.';
     case 'order.block': return withReason('Orden bloqueada', str(d.reason)) + '.';
     case 'order.complete': return 'Ejecución enviada a revisión.';
-    case 'order.validate': return 'Ejecución validada por el responsable.';
+    case 'order.validate': return str(d.selfValidation) ? `Ejecución validada por quien la ejecutó (excepción del Propietario). Motivo: ${str(d.selfValidation)}.` : 'Ejecución validada por el responsable.';
     case 'order.return': return withReason('Devuelta para corrección', str(d.reason)) + '.';
     case 'order.cancel': return withReason('Orden cancelada', str(d.reason)) + '.';
     default: return action;
