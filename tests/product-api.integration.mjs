@@ -27,7 +27,7 @@ let plans=await api(owner,null,'/api/product/workspace?view=plans');const plan=p
 const duplicate=await Promise.all([
   fetch(`${base}/api/product/workspace`,{method:'POST',headers:{cookie:owner.cookie,origin:base,'content-type':'application/json'},body:JSON.stringify({action:'create_order',planId:plan.id})}),
   fetch(`${base}/api/product/workspace`,{method:'POST',headers:{cookie:owner.cookie,origin:base,'content-type':'application/json'},body:JSON.stringify({action:'create_order',planId:plan.id})}),
-]);assert.deepEqual(duplicate.map(r=>r.status).sort(),[200,409]);
+]);assert.deepEqual(duplicate.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
 let work=await api(owner,null,'/api/product/workspace?view=work');let o=work.items[0];const techId=work.members.find(m=>m.email===tech.email).id;
 const mutate=(who,operation,extra={},expected=200)=>api(who,{action:'order_action',operation,orderId:o.id,version:o.version,...extra},'/api/product/workspace',expected);
 await mutate(tech,'start',{},403);
@@ -52,7 +52,7 @@ plans=await api(owner,null,'/api/product/workspace?view=plans');assert.equal(pla
 console.log('PASS calendario sin horómetro, asignación, bloqueo, evidencia, devolución, validación y concurrencia');
 const assetCsv='codigo,nombre,tipo,ubicacion\n'+Array.from({length:35},(_,i)=>`EQ-${String(i).padStart(3,'0')},Equipo ${i},Instrumento,Sala 2`).join('\n');
 await api(owner,{action:'import_assets',csv:assetCsv});
-let assets=await api(owner,null,'/api/product/workspace?view=assets');assert.equal(assets.total,36);assert.equal(assets.items.length,25);
+const assets=await api(owner,null,'/api/product/workspace?view=assets');assert.equal(assets.total,36);assert.equal(assets.items.length,25);
 assert.equal((await api(owner,null,'/api/product/workspace?view=assets&page=2')).items.length,11);
 await api(owner,{action:'import_assets',csv:assetCsv},'/api/product/workspace',409);
 assert.equal((await api(owner,null,'/api/product/workspace?view=assets')).total,36);

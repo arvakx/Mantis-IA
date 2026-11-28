@@ -1,6 +1,12 @@
 import { calculatePreventiveSchedule, calculatePreventiveState, type PreventiveTrigger } from './preventive-maintenance';
+function toText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  return JSON.stringify(value);
+}
 export function optionalNumber(value: unknown): number | null {
-  if (value === null || value === undefined || String(value).trim() === '') return null;
+  if (toText(value).trim() === '') return null;
   const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : null;
 }
 export function validDay(value: unknown): string | null {
@@ -59,6 +65,6 @@ export function parseAssetCsv(input: string) {
   });
 }
 export function csvCell(value: unknown) {
-  let text = String(value ?? ''); if (/^[\s]*[=+@-]/.test(text)) text = `'${text}`;
+  let text = toText(value); if (/^[\s]*[=+@-]/.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }

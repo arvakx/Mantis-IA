@@ -8,6 +8,8 @@ import { canTransitionWorkOrder, type WorkOrderStatus } from '@/lib/work-order-l
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
 
+// Filas de D1 sin tipo fijo: el esquema vive en la base de datos.
+// oxlint-disable-next-line typescript/no-explicit-any
 type Row = Record<string, any>;
 class Problem extends Error { constructor(message: string, public status = 400) { super(message); } }
 const db = () => { if (!env.DB) throw new Problem('Base de datos no disponible.', 503); return env.DB; };
