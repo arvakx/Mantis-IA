@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mantis-IA · Hojas de la prueba con técnicos</title>
+<style>
+  :root { --navy:#07172e; --panel:#10264a; --ink:#10264a; --soft:#5c6e89; --line:#c3d0e4; --action:#087867; --lime:#c7ff4a; --teal:#35dec7; --tint:#eef3fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9eef6; color: var(--ink); font: 13px/1.5 "Manrope", "Segoe UI", Arial, sans-serif; }
+  h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", Arial, sans-serif; margin: 0; letter-spacing: -.01em; }
+  .page { width: 210mm; min-height: 297mm; margin: 14px auto; padding: 14mm; background: #fff; box-shadow: 0 6px 30px rgb(7 23 46 / 14%); page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .top { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 3px solid var(--navy); }
+  .top img { width: 40px; height: 40px; }
+  .top h1 { font-size: 22px; }
+  .top small { display: block; color: var(--soft); font-size: 11px; }
+  .top .tag { margin-left: auto; padding: 4px 10px; border-radius: 99px; background: var(--navy); color: var(--lime); font: 700 10px "Space Grotesk", Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  h2 { font-size: 17px; margin: 14px 0 8px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--soft); }
+  .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 14px; margin-bottom: 12px; }
+  .field { border-bottom: 1px solid var(--ink); min-height: 24px; font-size: 11px; color: var(--soft); padding-top: 2px; }
+
+  /* Tarjetas de tareas (para recortar) */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { min-height: 38mm; padding: 9px 12px; border: 1.5px dashed var(--navy); border-radius: 10px; display: flex; flex-direction: column; }
+  .card .n { align-self: flex-start; padding: 2px 10px; border-radius: 99px; background: var(--navy); color: var(--lime); font: 700 12px "Space Grotesk", Arial, sans-serif; }
+  .card p { margin: 8px 0 0; font-size: 15px; line-height: 1.35; font-weight: 600; }
+  .card small { margin-top: auto; color: var(--soft); }
+
+  /* Hoja del observador */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: var(--tint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--soft); }
+  .obs td { height: 21mm; }
+  .obs td:first-child { width: 36mm; font-weight: 700; font-size: 11.5px; }
+  .obs td:nth-child(2) { width: 38mm; font-size: 11.5px; line-height: 1.9; }
+  .obs td:nth-child(3) { width: 16mm; text-align: center; font-size: 11px; color: var(--soft); }
+  .obs td:nth-child(4) { width: 20mm; font-size: 11px; color: var(--soft); }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .box h3 { font-size: 13px; margin-bottom: 4px; }
+  .lines { height: 26mm; background: repeating-linear-gradient(transparent 0 8.5mm, var(--line) 8.5mm calc(8.5mm + 1px)); }
+  .lines.short { height: 17mm; }
+
+  /* Cuestionario */
+  .scale { width: 100%; }
+  .scale td { padding: 8px 7px; }
+  .scale td:first-child { width: 96mm; }
+  .scale td.c { text-align: center; width: 17mm; font-size: 18px; color: var(--ink); }
+  .scale th.c { text-align: center; }
+  .legend { font-size: 11px; color: var(--soft); margin: 4px 0 8px; }
+
+  /* Resumen */
+  .sum td { height: 7mm; text-align: center; }
+  .sum td:first-child { text-align: left; width: 70mm; font-size: 11.5px; }
+  .crit td { height: 7.5mm; }
+  .crit td:last-child { width: 24mm; text-align: center; }
+
+  .note { padding: 8px 11px; border-radius: 8px; background: var(--tint); font-size: 11.5px; }
+
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; box-shadow: none; width: auto; min-height: 0; padding: 0; }
+    @page { size: A4; margin: 13mm; }
+    .noprint { display: none; }
+  }
+  .noprint { position: sticky; top: 0; z-index: 5; padding: 10px 16px; background: var(--navy); color: #eaf1ff; text-align: center; font-weight: 600; }
+  .noprint b { color: var(--lime); }
+</style>
+</head>
+<body>
+
+<div class="noprint">Para imprimir: <b>Ctrl + P</b> → «Guardar como PDF» o tu impresora. Tamaño A4, márgenes predeterminados, activa «Gráficos de fondo».</div>
+
+<!-- ============ 1. TARJETAS DE TAREAS ============ -->
+<section class="page">
+  <div class="top"><img src="../../../public/brand/simbolo-96.png" alt=""><div><h1>Mantis-IA</h1><small>Prueba con técnicos · Tarjetas de tareas (se entregan una por una)</small></div><span class="tag">Para el técnico</span></div>
+  <p class="note">Recorta las tarjetas. Entrega <b>una a la vez</b>: la siguiente solo cuando termine la anterior. Las tarjetas hablan de lo que la persona quiere lograr, no de los botones.</p>
+  <div class="cards" style="margin-top:10px">
+    <div class="card"><span class="n">Tarea 1</span><p>Entra a Mantis-IA con tu correo y tu clave.</p><small>Piensa en voz alta.</small></div>
+    <div class="card"><span class="n">Tarea 2</span><p>Dime qué trabajo te toca hacer y de qué equipo es.</p></div>
+    <div class="card"><span class="n">Tarea 3</span><p>Abre ese trabajo, lee qué hay que hacer y empieza.</p></div>
+    <div class="card"><span class="n">Tarea 4</span><p>Haz el trabajo como si fuera real y marca cada paso de la lista. Inventa los valores. En un paso de sí o no, marca que <u>no cumple</u> y explica por qué.</p></div>
+    <div class="card"><span class="n">Tarea 5</span><p>Sube una foto de cómo quedó y envía el trabajo a revisión.</p></div>
+    <div class="card"><span class="n">Tarea 6</span><p>La centrífuga EQ-P02 marca 1210 horas. Deja registrada esa lectura.</p></div>
+    <div class="card"><span class="n">Tarea 7</span><p>El microscopio EQ-P05 tiene un lente rayado. Déjalo registrado.</p></div>
+    <div class="card"><span class="n">Tarea 8</span><p>¿Cuándo le toca su próximo mantenimiento al autoclave EQ-P04 y qué se hace en él?</p></div>
+    <div class="card"><span class="n">Tarea 9</span><p>Tu responsable devolvió el trabajo. Mira qué pasó, corrígelo y envíalo otra vez.</p></div>
+    <div class="card" style="border-style:solid;background:var(--tint)"><span class="n">Recuerda</span><p style="font-size:14px;font-weight:500">Estamos probando el programa, no a ti. Si algo no se entiende, es culpa del programa. Los datos son inventados. Puedes parar cuando quieras.</p></div>
+  </div>
+</section>
+
+<!-- ============ 2. HOJA DEL OBSERVADOR ============ -->
+<section class="page">
+  <div class="top"><img src="../../../public/brand/simbolo-96.png" alt=""><div><h1>Hoja del observador</h1><small>Una hoja por técnico · no ayudes, anota frases textuales y tiempos</small></div><span class="tag">Facilitador</span></div>
+  <div class="fields">
+    <div class="field">Técnico (1, 2, 3…)</div><div class="field">Fecha</div><div class="field">Hora inicio / fin</div><div class="field">Equipo usado</div>
+    <div class="field" style="grid-column:span 2">Cómo anota hoy su mantenimiento (papel, Excel, WhatsApp, otro)</div><div class="field" style="grid-column:span 2">Experiencia con computador / celular (poca, media, mucha)</div>
+  </div>
+  <p class="legend"><b>Éxito:</b> Solo = sin ayuda · Con pista = pista nivel 1 · No pudo = nivel 2 o 3, o se rindió. <b>Pista máx.:</b> 0 ninguna · 1 general · 2 concreta · 3 se lo mostré.</p>
+  <table class="obs">
+    <tr><th>Tarea</th><th>Éxito</th><th>Pista máx.</th><th>Tiempo</th><th>Dudas, errores y frases textuales</th></tr>
+    <tr><td>T1 · Entrar</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T2 · Ubicar su trabajo</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T3 · Leer y empezar</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T4 · Hacer la lista (con «no cumple»)</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T5 · Foto y enviar a revisión</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="top"><img src="../../../public/brand/simbolo-96.png" alt=""><div><h1>Hoja del observador (2)</h1><small>Técnico: ______ · continúa</small></div><span class="tag">Facilitador</span></div>
+  <table class="obs">
+    <tr><th>Tarea</th><th>Éxito</th><th>Pista máx.</th><th>Tiempo</th><th>Dudas, errores y frases textuales</th></tr>
+    <tr><td>T6 · Registrar lectura</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T7 · Reportar hallazgo</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T8 · Consultar próximo mantenimiento</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+    <tr><td>T9 · Corregir lo devuelto</td><td>☐ Solo<br>☐ Con pista<br>☐ No pudo</td><td>0 1 2 3</td><td>:</td><td></td></tr>
+  </table>
+  <div class="box"><h3>Incidentes críticos (se pierde un dato, error sin salida, cree que algo quedó guardado y no)</h3><div class="lines"></div></div>
+  <div class="box"><h3>Tiempo total T3 + T4 + T5: ________ min</h3><p class="muted" style="margin:0">Meta de la mediana de todos los técnicos: 10 minutos o menos.</p></div>
+  <div class="box"><h3>Lo que más le costó / lo que más le gustó (con sus palabras)</h3><div class="lines"></div></div>
+  <div class="box"><h3>Cómo anotaría fuera del programa: ¿registro paralelo? (papel / Excel / WhatsApp)</h3>
+    <p style="margin:4px 0">☐ No necesitaría anotar nada más &nbsp;&nbsp; ☐ Sí, de forma opcional &nbsp;&nbsp; ☐ Sí, <b>obligatoriamente</b></p>
+    <div class="lines short"></div></div>
+</section>
+
+<!-- ============ 3. CUESTIONARIO ============ -->
+<section class="page">
+  <div class="top"><img src="../../../public/brand/simbolo-96.png" alt=""><div><h1>Cuestionario</h1><small>Técnico n.º ____ (solo el número, sin tu nombre) · Lo llenas tú solo, al final</small></div><span class="tag">Para el técnico</span></div>
+  <p>Marca qué tan de acuerdo estás con cada frase. <b>1</b> = nada de acuerdo · <b>5</b> = totalmente de acuerdo.</p>
+  <table class="scale">
+    <tr><th>Frase</th><th class="c">1</th><th class="c">2</th><th class="c">3</th><th class="c">4</th><th class="c">5</th></tr>
+    <tr><td>Fue fácil encontrar mi trabajo del día.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+    <tr><td>Entendí qué tenía que hacer en cada paso de la lista.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+    <tr><td>Me sentí seguro de que mi trabajo quedó registrado.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+    <tr><td>Hacerlo aquí me parece más rápido que mi forma actual de anotar.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+    <tr><td>Podría usarlo yo solo, sin que alguien me explique.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+    <tr><td>Se lee bien y los botones se entienden.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>
+  </table>
+  <div class="box"><h3>¿Qué fue lo más confuso o lo que más te molestó?</h3><div class="lines"></div></div>
+  <div class="box"><h3>¿Qué te faltó?</h3><div class="lines short"></div></div>
+  <div class="box"><h3>Si usaras esto en tu trabajo, ¿seguirías anotando también en papel, Excel o WhatsApp? ¿Qué anotarías y por qué?</h3><div class="lines"></div></div>
+  <p class="muted" style="text-align:center;margin-top:14px">¡Gracias por ayudarnos a mejorar Mantis-IA!</p>
+</section>
+
+<!-- ============ 4. RESUMEN ============ -->
+<section class="page">
+  <div class="top"><img src="../../../public/brand/simbolo-96.png" alt=""><div><h1>Hoja resumen</h1><small>Se llena al terminar todas las sesiones · S = solo · P = con pista · X = no pudo</small></div><span class="tag">Facilitador</span></div>
+  <table class="sum">
+    <tr><th>Tarea</th><th>Téc. 1</th><th>Téc. 2</th><th>Téc. 3</th><th>Téc. 4</th><th>Téc. 5</th><th>Solos</th></tr>
+    <tr><td>T1 · Entrar</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T2 · Ubicar su trabajo</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T3 · Leer y empezar</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T4 · Lista de verificación</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T5 · Foto y enviar a revisión</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T6 · Registrar lectura</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T7 · Reportar hallazgo</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T8 · Consultar mantenimiento</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>T9 · Corregir lo devuelto</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td><b>Tiempo T3+T4+T5 (min)</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td><b>«Me sentí seguro…» (1–5)</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td><b>Registro paralelo obligatorio (sí/no)</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>¿Está listo el flujo del técnico?</h2>
+  <table class="crit">
+    <tr><th>Criterio (decidido antes de ver los resultados)</th><th>Meta</th><th>¿Cumple?</th></tr>
+    <tr><td>T3, T4 y T5 hechas solas</td><td>≥ 4 de 5</td><td>☐ Sí ☐ No</td></tr>
+    <tr><td>Mediana del tiempo T3+T4+T5</td><td>≤ 10 min</td><td>☐ Sí ☐ No</td></tr>
+    <tr><td>Incidentes críticos</td><td>0</td><td>☐ Sí ☐ No</td></tr>
+    <tr><td>«Me sentí seguro de que quedó registrado»</td><td>promedio ≥ 4</td><td>☐ Sí ☐ No</td></tr>
+    <tr><td>Registro paralelo obligatorio</td><td>≤ 1 de 5</td><td>☐ Sí ☐ No</td></tr>
+    <tr><td>T9 hecha (aunque sea con una pista)</td><td>≥ 4 de 5</td><td>☐ Sí ☐ No</td></tr>
+  </table>
+
+  <h2>Problemas encontrados</h2>
+  <p class="legend"><b>Gravedad:</b> Bloqueante (no pudo terminar T1–T5 o T9) · Alto (pista nivel 2 o el doble de tiempo) · Medio (dudó, salió solo) · Bajo (texto, color, estética). Si le pasa a 2 o más técnicos, es del programa.</p>
+  <table>
+    <tr><th style="width:8mm">#</th><th>Problema</th><th style="width:20mm">Tareas</th><th style="width:22mm">Técnicos</th><th style="width:24mm">Gravedad</th><th>Cambio propuesto</th></tr>
+    <tr><td>1</td><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>2</td><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>3</td><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>4</td><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>5</td><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+</body>
+</html>

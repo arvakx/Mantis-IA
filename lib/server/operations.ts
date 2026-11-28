@@ -49,7 +49,7 @@ const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.loca
 
 const PENDING_SQL = "('open','assigned','in_progress','blocked')";
 /** Órdenes abiertas (no validadas ni canceladas) con la lectura actual de su equipo: base de tarjetas e indicadores. */
-const openOrderRows = (laboratoryId: string) => rows("SELECT o.status,o.due_at,o.due_meter_value,o.created_at,m.current_value FROM work_orders o LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE o.laboratory_id=? AND o.status NOT IN ('validated','cancelled')", [laboratoryId]);
+const openOrderRows = (laboratoryId: string) => rows("SELECT o.status,o.due_at,o.due_meter_value,o.created_at,o.assigned_user_id,m.current_value FROM work_orders o LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE o.laboratory_id=? AND o.status NOT IN ('validated','cancelled')", [laboratoryId]);
 const VERSION_INSERT = 'INSERT INTO plan_versions (id,plan_id,version,title,procedure,checklist,trigger_type,interval_usage,interval_days,schedule_basis,source,change_note,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
 
 export async function GET(request: Request) {
@@ -96,8 +96,10 @@ export async function GET(request: Request) {
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
     const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
     const members = await rows('SELECT u.id,u.full_name,u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND u.status=? ORDER BY u.full_name', [w.laboratoryId, 'active']);
-    const openRows = await openOrderRows(w.laboratoryId);
-    const stats = { total: openRows.length, pending: openRows.filter(o => isPending(o.status)).length, overdue: openRows.filter(o => isOverdueOrder(o as never, today)).length, blocked: openRows.filter(o => o.status === 'blocked').length, review: openRows.filter(o => o.status === 'completed').length };
+    // Un técnico ve sus propios números (coinciden con «Solo mis órdenes»); los demás roles ven los del laboratorio.
+    const ownScope = w.role === 'technician';
+    const openRows = (await openOrderRows(w.laboratoryId)).filter(o => !ownScope || o.assigned_user_id === w.userId);
+    const stats = { scope: ownScope ? 'mine' : 'laboratory', total: openRows.length, pending: openRows.filter(o => isPending(o.status)).length, overdue: openRows.filter(o => isOverdueOrder(o as never, today)).length, blocked: openRows.filter(o => o.status === 'blocked').length, review: openRows.filter(o => o.status === 'completed').length };
     let items: Row[] = [], total = 0;
     if (view === 'assets') {
       const inactive = url.searchParams.get('inactive') === '1';

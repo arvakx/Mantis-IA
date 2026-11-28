@@ -75,3 +75,8 @@ aplicar las migraciones a la base local (ver arriba).
 ## Indicadores
 
 Fórmulas y casos límite en `docs/product/INDICADORES.md`. Prueba: `node tests/indicators.integration.mjs`.
+
+## Prueba con técnicos reales
+
+Guía completa en `docs/product/PRUEBA_CON_TECNICOS.md` y hojas para imprimir en `docs/product/prueba-tecnicos/hojas-imprimibles.html`.
+Para preparar el laboratorio ficticio: `npm run pilot:prepare` (las claves quedan en `outputs/piloto-credenciales.md`, que git ignora).

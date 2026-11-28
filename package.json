@@ -13,6 +13,7 @@
     "lint": "oxlint",
     "drill:backup": "node scripts/drill/backup-drill.mjs",
     "drill:load": "node scripts/drill/load-test.mjs",
+    "pilot:prepare": "node scripts/pilot/prepare-pilot.mjs",
     "test": "bun test",
     "format": "oxfmt"
   },

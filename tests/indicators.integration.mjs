@@ -98,6 +98,11 @@ assert.equal(await total('status=pending'), i.pending);
 assert.equal(await total('status=completed'), i.review);
 const stats = (await api(owner, null, `${WS}?view=work`)).stats;
 assert.deepEqual({ p: stats.pending, o: stats.overdue, r: stats.review, b: stats.blocked }, { p: 5, o: 3, r: 1, b: 1 });
+// Un técnico ve SUS números (coinciden con «Solo mis órdenes»), no los del laboratorio entero
+const techStats = (await api(tech, null, `${WS}?view=work`)).stats;
+assert.deepEqual({ s: techStats.scope, p: techStats.pending, o: techStats.overdue, r: techStats.review, b: techStats.blocked }, { s: 'mine', p: 3, o: 2, r: 1, b: 1 }, 'técnico: B, C y D pendientes; C y D vencidas; E por validar; D bloqueada');
+assert.equal((await api(tech, null, `${WS}?view=work&mine=1&overdue=1`)).total, techStats.overdue);
+assert.equal(stats.scope, 'laboratory');
 console.log('PASS las tarjetas y los filtros coinciden con los indicadores');
 
 // Períodos, permisos y aislamiento
