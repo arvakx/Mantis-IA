@@ -1,0 +1,291 @@
+import 'server-only';
+import { env } from 'cloudflare:workers';
+import { getMantisUser } from '@/lib/auth/session';
+import { hasValidOrigin } from '@/lib/auth/request';
+import { sha256, createSessionToken } from '@/lib/auth/password';
+import { findProductWorkspace } from '@/lib/server/product-access';
+import { canTransitionWorkOrder, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
+import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
+import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
+
+type Row = Record<string, any>;
+class Problem extends Error { constructor(message: string, public status = 400) { super(message); } }
+const db = () => { if (!env.DB) throw new Problem('Base de datos no disponible.', 503); return env.DB; };
+const stmt = (sql: string, values: unknown[] = []) => db().prepare(sql).bind(...values);
+const rows = async (sql: string, values: unknown[] = []) => (await stmt(sql, values).all<Row>()).results;
+const first = (sql: string, values: unknown[] = []) => stmt(sql, values).first<Row>();
+const now = () => new Date().toISOString();
+function text(value: unknown, max = 160) { return typeof value === 'string' ? value.trim().slice(0, max) : ''; }
+function required(value: unknown, label: string, max = 160) { const s = text(value, max); if (!s) throw new Problem(`Completa ${label}.`); return s; }
+function assert(ok: unknown, message: string, status = 400): asserts ok { if (!ok) throw new Problem(message, status); }
+function failure(e: unknown) {
+  if (e instanceof Problem) return Response.json({ error: e.message }, { status: e.status });
+  if (e instanceof Error && /UNIQUE constraint/.test(e.message)) return Response.json({ error: 'Ya existe un registro con ese código. Actualiza la lista.' }, { status: 409 });
+  console.error('Mantis operation failed', e); return Response.json({ error: 'No fue posible guardar. Tus datos anteriores se conservan; vuelve a intentarlo.' }, { status: 500 });
+}
+async function identity() { const user = await getMantisUser(); assert(user, 'Inicia sesión.', 401); return user; }
+async function scope() {
+  const user = await identity(); const workspace = await findProductWorkspace(user);
+  assert(workspace, 'Configura o únete a un laboratorio.', 409); return { user, workspace };
+}
+type Scope = Awaited<ReturnType<typeof scope>>['workspace'];
+function manager(w: Scope) { assert(w.role === 'owner' || w.role === 'manager', 'Solo el responsable puede realizar esta acción.', 403); }
+function writer(w: Scope) { assert(w.role !== 'viewer', 'Acceso de solo lectura.', 403); }
+function audit(w: Scope, entity: string, id: string, action: string, payload: unknown, guard = '', values: unknown[] = []) {
+  return stmt(`INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? ${guard}`, [crypto.randomUUID(), w.organizationId, w.userId, entity, id, action, now(), JSON.stringify(payload), ...values]);
+}
+async function assetIn(w: Scope, id: string) { const a = await first('SELECT * FROM assets WHERE id=? AND laboratory_id=?', [id, w.laboratoryId]); assert(a, 'Equipo no encontrado.', 404); return a; }
+const assetSelect = `SELECT a.*,m.id AS meter_id,m.type AS meter_type,m.unit,m.current_value,m.last_reading_at FROM assets a LEFT JOIN meters m ON m.asset_id=a.id`;
+const planSelect = `SELECT p.*,a.code AS asset_code,a.name AS asset_name,a.location,m.current_value,m.unit,m.last_reading_at FROM preventive_plans p JOIN assets a ON a.id=p.asset_id LEFT JOIN meters m ON m.asset_id=a.id`;
+const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id`;
+
+export async function GET(request: Request) {
+  try {
+    const user = await identity(); const w = await findProductWorkspace(user);
+    if (!w) return Response.json({ user, workspace: null });
+    const url = new URL(request.url), view = url.searchParams.get('view') ?? 'work';
+    const q = text(url.searchParams.get('q'), 100), assetId = text(url.searchParams.get('asset'), 80);
+    const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
+    const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
+    const members = await rows('SELECT u.id,u.full_name,u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND u.status=? ORDER BY u.full_name', [w.laboratoryId, 'active']);
+    const stats = await first(`SELECT COUNT(*) AS total, SUM(status NOT IN ('validated','cancelled')) AS pending, SUM(status='blocked') AS blocked, SUM(status='completed') AS review FROM work_orders WHERE laboratory_id=?`, [w.laboratoryId]);
+    let items: Row[] = [], total = 0;
+    if (view === 'assets') {
+      const where = `a.laboratory_id=? AND a.status='active' AND (a.code LIKE ? ESCAPE '!' OR a.name LIKE ? ESCAPE '!' OR a.location LIKE ? ESCAPE '!' OR a.serial_number LIKE ? ESCAPE '!') ${assetId ? 'AND a.id=?' : ''}`;
+      const values = [w.laboratoryId, search, search, search, search, ...(assetId ? [assetId] : [])];
+      items = await rows(`${assetSelect} WHERE ${where} ORDER BY a.code LIMIT ? OFFSET ?`, [...values, size, (page - 1) * size]);
+      total = Number((await first(`SELECT COUNT(*) AS n FROM assets a WHERE ${where}`, values))?.n ?? 0);
+    } else if (view === 'plans') {
+      const where = `a.laboratory_id=? AND p.active=1 AND a.status='active' AND (a.code LIKE ? ESCAPE '!' OR a.name LIKE ? ESCAPE '!' OR p.title LIKE ? ESCAPE '!') ${assetId ? 'AND a.id=?' : ''}`;
+      const values = [w.laboratoryId, search, search, search, ...(assetId ? [assetId] : [])];
+      items = await rows(`${planSelect} WHERE ${where} ORDER BY p.next_due_at IS NULL,p.next_due_at,a.code LIMIT ? OFFSET ?`, [...values, size, (page - 1) * size]);
+      items = items.map(p => ({ ...p, assessment: planAssessment(p as OperationalPlan, dayInZone(new Date(), w.timezone)) }));
+      total = Number((await first(`SELECT COUNT(*) AS n FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE ${where}`, values))?.n ?? 0);
+    } else {
+      const status = text(url.searchParams.get('status'));
+      const mine = url.searchParams.get('mine') === '1';
+      const where = `o.laboratory_id=? AND (a.code LIKE ? ESCAPE '!' OR a.name LIKE ? ESCAPE '!' OR o.task LIKE ? ESCAPE '!' OR o.code LIKE ? ESCAPE '!') ${view === 'history' ? "AND o.status IN ('validated','cancelled')" : "AND o.status NOT IN ('validated','cancelled')"} ${status ? 'AND o.status=?' : ''} ${mine ? 'AND o.assigned_user_id=?' : ''} ${assetId ? 'AND o.asset_id=?' : ''}`;
+      const values = [w.laboratoryId, search, search, search, search, ...(status ? [status] : []), ...(mine ? [w.userId] : []), ...(assetId ? [assetId] : [])];
+      const order = `ORDER BY CASE o.status WHEN 'completed' THEN 0 WHEN 'blocked' THEN 1 ELSE 2 END, CASE o.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,o.due_at IS NULL,o.due_at,o.created_at`;
+      if (url.searchParams.get('export') === '1') {
+        // Export iterates bounded pages instead of materializing the full history.
+        const body = new ReadableStream({ async start(controller) {
+          const enc = new TextEncoder(); controller.enqueue(enc.encode('\uFEFFCódigo,Equipo,Tarea,Estado,Vencimiento,Responsable,Ejecución,Trabajo realizado\r\n'));
+          try { let offset = 0; while (true) {
+            const chunk = await rows(`${orderSelect} WHERE ${where} ${order} LIMIT 250 OFFSET ?`, [...values, offset]);
+            if (!chunk.length) break;
+            controller.enqueue(enc.encode(chunk.map(r => [r.code,r.asset_code,r.task,r.status,r.due_at,r.technician_name ?? r.assigned_name,r.performed_at,r.work_summary].map(csvCell).join(',')).join('\r\n') + '\r\n'));
+            offset += chunk.length;
+          } controller.close(); } catch (e) { controller.error(e); }
+        }});
+        return new Response(body, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="mantis-trabajos.csv"', 'Cache-Control': 'no-store' } });
+      }
+      items = await rows(`${orderSelect} WHERE ${where} ${order} LIMIT ? OFFSET ?`, [...values, size, (page - 1) * size]);
+      total = Number((await first(`SELECT COUNT(*) AS n FROM work_orders o JOIN assets a ON a.id=o.asset_id WHERE ${where}`, values))?.n ?? 0);
+    }
+    let detail = null;
+    if (assetId) {
+      await assetIn(w, assetId);
+      const equipment = await first(`${assetSelect} WHERE a.id=?`, [assetId]);
+      const plans = await rows(`${planSelect} WHERE p.asset_id=? AND p.active=1 ORDER BY p.title LIMIT 100`, [assetId]);
+      const events = await rows('SELECT action,occurred_at,payload FROM audit_events WHERE organization_id=? AND entity_id=? ORDER BY occurred_at DESC LIMIT 20', [w.organizationId, assetId]);
+      detail = { equipment, plans: plans.map(p => ({ ...p, assessment: planAssessment(p as OperationalPlan, dayInZone(new Date(), w.timezone)) })), events };
+    }
+    return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (e) { return failure(e); }
+}
+
+export async function POST(request: Request) {
+  try {
+    assert(hasValidOrigin(request), 'Origen no permitido.', 403);
+    assert(Number(request.headers.get('content-length') ?? 0) <= 1_200_000, 'Solicitud demasiado grande.', 413);
+    const body = await request.text(); assert(body.length <= 1_200_000, 'Solicitud demasiado grande.', 413);
+    const p = JSON.parse(body) as Row; const user = await identity(); const w = await findProductWorkspace(user);
+    const ts = now();
+    if (p.action === 'onboard' || p.action === 'join') {
+      assert(!w, 'Tu cuenta ya pertenece a un laboratorio.', 409);
+      let u = await first('SELECT id FROM users WHERE external_identity_id=?', [user.userId]);
+      if (!u) {
+        const id = crypto.randomUUID();
+        await stmt('INSERT INTO users (id,external_identity_id,email,full_name,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [id,user.userId,user.email,user.fullName,'active',ts,ts]).run(); u = { id };
+      }
+      if (p.action === 'join') {
+        const invite = await first('SELECT * FROM invitations WHERE token_hash=? AND used_by IS NULL AND expires_at>?', [await sha256(required(p.token,'el código de invitación')),ts]);
+        assert(invite, 'La invitación no es válida o ya venció.', 400);
+        const id = crypto.randomUUID();
+        const result = await db().batch([
+          stmt('UPDATE invitations SET used_by=? WHERE id=? AND used_by IS NULL', [u.id,invite.id]),
+          stmt('INSERT INTO memberships (id,organization_id,user_id,laboratory_id,role,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE changes()=1', [id,invite.organization_id,u.id,invite.laboratory_id,invite.role,ts,ts]),
+        ]); assert(result[0].meta.changes, 'La invitación ya fue utilizada.', 409);
+      } else {
+        const org = crypto.randomUUID(), lab = crypto.randomUUID();
+        await db().batch([
+          stmt('INSERT INTO organizations (id,name,slug,status,created_at,updated_at) VALUES (?,?,?,?,?,?)', [org,required(p.organizationName,'la organización'),`lab-${org}`,'active',ts,ts]),
+          stmt('INSERT INTO laboratories (id,organization_id,code,name,location,timezone,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)', [lab,org,required(p.laboratoryCode,'el código',30),required(p.laboratoryName,'el laboratorio'),text(p.location),'America/Bogota','active',ts,ts]),
+          stmt('INSERT INTO memberships (id,organization_id,user_id,laboratory_id,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [crypto.randomUUID(),org,u.id,lab,'owner',ts,ts]),
+        ]);
+      }
+      return Response.json({ ok: true });
+    }
+    assert(w, 'Configura un laboratorio.', 409);
+    if (p.action === 'invite') {
+      manager(w); assert(['technician','viewer','manager'].includes(p.role), 'Selecciona un rol válido.');
+      const token = createSessionToken();
+      await stmt('INSERT INTO invitations (id,organization_id,laboratory_id,token_hash,role,expires_at,created_at) VALUES (?,?,?,?,?,?,?)', [crypto.randomUUID(),w.organizationId,w.laboratoryId,await sha256(token),p.role,new Date(Date.now()+7*86400000).toISOString(),ts]).run();
+      return Response.json({ ok: true, token });
+    }
+    if (p.action === 'create_asset' || p.action === 'import_assets') {
+      manager(w);
+      let imports: ReturnType<typeof parseAssetCsv>;
+      if (p.action === 'import_assets') { try { imports = parseAssetCsv(required(p.csv,'el CSV',1_000_001)); } catch(e) { throw new Problem((e as Error).message); } }
+      else imports = [{ code: required(p.code,'el código',30).toUpperCase(), name: required(p.name,'el nombre'), type: required(p.type,'el tipo'), location: text(p.location), manufacturer: text(p.manufacturer), model: text(p.model), serialNumber: text(p.serialNumber) }];
+      const ids: string[] = []; const statements: D1PreparedStatement[] = [];
+      for (const a of imports) {
+        const id = crypto.randomUUID(); ids.push(id);
+        statements.push(stmt('INSERT INTO assets (id,laboratory_id,code,name,type,manufacturer,model,serial_number,location,status,data_status,source,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [id,w.laboratoryId,a.code,a.name,a.type,a.manufacturer,a.model,a.serialNumber,a.location,'active','draft',text(p.source)||'Inventario del laboratorio',ts,ts]));
+        if (p.action === 'create_asset' && ['hours','cycles'].includes(p.meterType)) {
+          const n = optionalNumber(p.currentValue); assert(n !== null, 'Indica la lectura inicial real.');
+          statements.push(stmt('INSERT INTO meters (id,asset_id,type,unit,current_value,last_reading_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',[crypto.randomUUID(),id,p.meterType,p.meterType==='cycles'?'ciclos':'h',n,ts,ts,ts]));
+        }
+        statements.push(audit(w,'asset',id,'asset.created',{ code:a.code, imported:p.action==='import_assets' }));
+      }
+      await db().batch(statements); return Response.json({ ok:true, assetId:ids[0], count:ids.length });
+    }
+    if (p.action === 'availability') {
+      manager(w); const a=await assetIn(w,text(p.assetId));
+      assert(['available','out_of_service','pending_review'].includes(p.availability), 'Estado inválido.');
+      const note=required(p.note,'el motivo',1000);
+      const result=await db().batch([
+        stmt('UPDATE assets SET availability=?,availability_note=?,version=version+1,updated_at=? WHERE id=? AND version=?',[p.availability,note,ts,a.id,p.version]),
+        audit(w,'asset',a.id,'asset.availability',{from:a.availability,to:p.availability,note},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'El equipo cambió. Actualiza antes de guardar.',409);
+      return Response.json({ok:true});
+    }
+    if (p.action === 'record_reading') {
+      writer(w); const a=await assetIn(w,text(p.assetId)); const m=await first('SELECT * FROM meters WHERE asset_id=?',[a.id]);
+      assert(m,'El equipo no tiene contador.'); const n=optionalNumber(p.value);
+      assert(n!==null && n>=m.current_value,'La lectura no puede disminuir.');
+      const result=await db().batch([
+        stmt('UPDATE meters SET current_value=?,last_reading_at=?,updated_at=? WHERE id=? AND current_value=?',[n,ts,ts,m.id,m.current_value]),
+        stmt('INSERT INTO meter_readings (id,meter_id,value,recorded_at,responsible_user_id,source,note,data_status,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1',[crypto.randomUUID(),m.id,n,ts,w.userId,'Lectura directa',text(p.note,500),'pending_validation',ts]),
+        audit(w,'asset',a.id,'meter.reading',{previous:m.current_value,value:n},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'La lectura cambió en otro dispositivo. Actualiza.',409); return Response.json({ok:true});
+    }
+    if (p.action === 'create_plan') {
+      manager(w); const a=await assetIn(w,text(p.assetId));
+      const trigger=p.triggerType; assert(['usage','calendar','whichever_first'].includes(trigger),'Criterio inválido.');
+      const intervalUsage=optionalNumber(p.intervalUsage), intervalDays=optionalNumber(p.intervalDays), lastCompletedUsage=optionalNumber(p.lastCompletedUsage), lastCompletedAt=validDay(p.lastCompletedAt);
+      if(trigger!=='calendar') { assert(intervalUsage && intervalUsage>0,'Indica el intervalo de uso.'); assert(await first('SELECT id FROM meters WHERE asset_id=?',[a.id]),'Este equipo no tiene contador. Utiliza un plan por calendario.'); }
+      if(trigger!=='usage') assert(intervalDays && Number.isInteger(intervalDays) && intervalDays>0,'Indica un intervalo de días entero.');
+      if(p.lastCompletedAt) assert(lastCompletedAt && lastCompletedAt<=dayInZone(),'Fecha base inválida.');
+      const basis=p.scheduleBasis==='fixed'?'fixed':'completion';
+      assert(basis!=='fixed'||(trigger==='calendar'&&lastCompletedAt),'El calendario fijo requiere fecha base y criterio por calendario.');
+      const schedule=calculatePreventiveSchedule({trigger,intervalUsage,lastCompletedUsage,intervalDays,lastCompletedAt}); const id=crypto.randomUUID();
+      await db().batch([
+        stmt('INSERT INTO preventive_plans (id,asset_id,title,procedure,schedule_basis,reading_max_age_days,trigger_type,interval_usage,interval_days,last_completed_usage,last_completed_at,next_due_usage,next_due_at,lead_usage,lead_days,source,data_status,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,a.id,required(p.title,'la tarea'),required(p.procedure,'el procedimiento',4000),basis,Math.max(1,Math.min(365,optionalNumber(p.readingMaxAgeDays)??30)),trigger,intervalUsage,intervalDays,lastCompletedUsage,lastCompletedAt,schedule.nextDueUsage,schedule.nextDueAt,optionalNumber(p.leadUsage)??0,optionalNumber(p.leadDays)??7,required(p.source,'la fuente',500),'validated',1,ts,ts]),
+        audit(w,'asset',a.id,'plan.approved',{planId:id,title:p.title,source:p.source}),
+      ]); return Response.json({ok:true});
+    }
+    if(p.action==='create_order' || p.action==='report_incident') {
+      writer(w); let plan:Row|null=null; let a:Row;
+      if(p.action==='create_order') {
+        manager(w); plan=await first('SELECT p.* FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE p.id=? AND a.laboratory_id=? AND p.active=1',[text(p.planId),w.laboratoryId]);
+        assert(plan,'Plan no encontrado.',404); a=await assetIn(w,plan.asset_id);
+      } else a=await assetIn(w,text(p.assetId));
+      const id=crypto.randomUUID(), code=`OT-${id.slice(0,8).toUpperCase()}`;
+      const result=await db().batch([
+        stmt(`INSERT INTO work_orders (id,organization_id,laboratory_id,asset_id,preventive_plan_id,code,type,status,priority,task,procedure,due_at,due_meter_value,requested_by_user_id,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM work_orders WHERE preventive_plan_id=? AND status NOT IN ('validated','cancelled'))`,[id,w.organizationId,w.laboratoryId,a.id,plan?.id??null,code,plan?'preventive':'incident','open',['critical','high'].includes(p.priority)?p.priority:'medium',plan?.title??required(p.task,'el hallazgo',1000),plan?.procedure??'',plan?.next_due_at??null,plan?.next_due_usage??null,w.userId,ts,ts,plan?.id??null]),
+        audit(w,'work_order',id,'order.created',{code,asset:a.code},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'Este plan ya tiene una orden pendiente.',409); return Response.json({ok:true});
+    }
+    if(p.action==='order_action') return await mutateOrder(w,p);
+    throw new Problem('Acción no disponible.');
+  } catch(e) { return failure(e); }
+}
+
+async function mutateOrder(w:Scope,p:Row) {
+  writer(w); const o=await first('SELECT * FROM work_orders WHERE id=? AND laboratory_id=?',[text(p.orderId),w.laboratoryId]); assert(o,'Orden no encontrada.',404);
+  const op=text(p.operation); const targets:Record<string,WorkOrderStatus>={assign:'assigned',start:'in_progress',block:'blocked',complete:'completed',validate:'validated',return:'in_progress',cancel:'cancelled'};
+  const target=targets[op]; assert(target && canTransitionWorkOrder(o.status,target),'La orden cambió o no permite esta acción.',409);
+  if(['assign','validate','return','cancel'].includes(op)) manager(w);
+  else if(w.role==='technician') assert(o.assigned_user_id===w.userId,'Solo puedes ejecutar tus órdenes asignadas.',403);
+  let assignee=o.assigned_user_id; if(op==='assign') {
+    const member=await first("SELECT m.user_id FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND m.user_id=? AND m.role IN ('owner','manager','technician') AND u.status='active'",[w.laboratoryId,text(p.assignedUserId)]);
+    assert(member,'Selecciona un técnico del laboratorio.'); assignee=member.user_id;
+  }
+  if(op==='start'&&!assignee) assignee=w.userId;
+  const reason=['block','return','cancel'].includes(op)?required(p.reason,'el motivo',1000):'';
+  const ts=now(), eventId=crypto.randomUUID(); const guarded=`EXISTS (SELECT 1 FROM audit_events WHERE id='${eventId}')`;
+  const previousExecution=['complete','return'].includes(op)?await first('SELECT performed_at,meter_value,technician_name,work_summary,parts_used,observations,validation_status FROM maintenance_executions WHERE work_order_id=?',[o.id]):null;
+  const changes:D1PreparedStatement[]=[
+    stmt('UPDATE work_orders SET status=?,assigned_user_id=?,block_reason=?,version=version+1,updated_at=? WHERE id=? AND laboratory_id=? AND version=? AND status=?',[target,assignee,reason,ts,o.id,w.laboratoryId,p.version,o.status]),
+    stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue)}}:{})})]),
+  ];
+  if(op==='complete') {
+    const performedDay=validDay(p.performedDay); assert(performedDay && performedDay<=dayInZone() && performedDay>='2000-01-01','Fecha de ejecución inválida.');
+    const plan=o.preventive_plan_id?await first('SELECT * FROM preventive_plans WHERE id=?',[o.preventive_plan_id]):null;
+    const value=optionalNumber(p.meterValue);
+    if(plan && plan.trigger_type!=='calendar') {
+      assert(value!==null,'Indica la lectura durante el servicio.'); const meter=await first('SELECT * FROM meters WHERE asset_id=?',[o.asset_id]);
+      assert(meter && value<=meter.current_value && value>=(plan.last_completed_usage??0),'Registra primero la lectura actual del equipo; la del servicio debe estar dentro del ciclo.');
+    }
+    const evidenceCount=await first('SELECT COUNT(*) AS n FROM evidence WHERE work_order_id=? AND object_key IS NOT NULL',[o.id]);
+    assert(Number(evidenceCount?.n)>0,'Adjunta una fotografía o informe antes de enviar a revisión.');
+    changes.push(stmt(`INSERT INTO maintenance_executions (id,work_order_id,performed_at,meter_value,technician_user_id,technician_name,work_summary,parts_used,observations,source,resets_plan,validation_status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guarded} ON CONFLICT(work_order_id) DO UPDATE SET performed_at=excluded.performed_at,meter_value=excluded.meter_value,technician_user_id=excluded.technician_user_id,technician_name=excluded.technician_name,work_summary=excluded.work_summary,parts_used=excluded.parts_used,observations=excluded.observations,source=excluded.source,resets_plan=excluded.resets_plan,validation_status='pending',updated_at=excluded.updated_at`,[crypto.randomUUID(),o.id,`${performedDay}T12:00:00-05:00`,value,w.userId,required(p.technicianName,'el ejecutor'),required(p.workSummary,'el trabajo realizado',4000),text(p.partsUsed,1000),text(p.observations,2000),'Archivos adjuntos a la orden',plan?1:0,'pending',ts,ts]));
+  }
+  if(op==='return') changes.push(stmt(`UPDATE maintenance_executions SET validation_status='rejected',updated_at=? WHERE work_order_id=? AND ${guarded}`,[ts,o.id]));
+  if(op==='validate') {
+    const e=await first('SELECT * FROM maintenance_executions WHERE work_order_id=? AND validation_status=?',[o.id,'pending']); assert(e,'No hay ejecución pendiente de revisión.');
+    changes.push(stmt(`UPDATE maintenance_executions SET validation_status='validated',validated_by_user_id=?,validated_at=?,updated_at=? WHERE id=? AND ${guarded}`,[w.userId,ts,ts,e.id]));
+    if(o.preventive_plan_id) {
+      const plan=await first('SELECT * FROM preventive_plans WHERE id=?',[o.preventive_plan_id]); assert(plan,'Plan no encontrado.');
+      const performed=e.performed_at.slice(0,10);
+      const schedule=calculatePreventiveSchedule({trigger:plan.trigger_type,intervalUsage:plan.interval_usage,intervalDays:plan.interval_days,lastCompletedUsage:e.meter_value,lastCompletedAt:performed});
+      if(plan.schedule_basis==='fixed'&&plan.next_due_at) schedule.nextDueAt=nextFixedDate(plan.next_due_at,plan.interval_days,performed);
+      // For a fixed calendar the next base preserves its anchor, not the late execution date.
+      const baseDay=plan.schedule_basis==='fixed'&&schedule.nextDueAt?new Date(Date.parse(schedule.nextDueAt)-plan.interval_days*86400000).toISOString().slice(0,10):performed;
+      changes.push(stmt(`UPDATE preventive_plans SET last_completed_usage=?,last_completed_at=?,next_due_usage=?,next_due_at=?,updated_at=? WHERE id=? AND ${guarded}`,[e.meter_value,baseDay,schedule.nextDueUsage,schedule.nextDueAt,ts,plan.id]));
+    }
+  }
+  const result=await db().batch(changes); assert(result[0].meta.changes,'Otra persona actualizó esta orden. Actualiza y revisa antes de continuar.',409);
+  return Response.json({ok:true});
+}
+
+export async function evidenceGet(request:Request) {
+  try {
+    const {workspace:w}=await scope(); const url=new URL(request.url); const id=url.searchParams.get('id');
+    if(id) {
+      const e=await first('SELECT e.* FROM evidence e JOIN work_orders o ON o.id=e.work_order_id WHERE e.id=? AND o.laboratory_id=?',[id,w.laboratoryId]); assert(e,'Archivo no encontrado.',404);
+      const obj=await env.BUCKET?.get(e.object_key); assert(obj,'Archivo no disponible.',404);
+      return new Response(obj.body,{headers:{'Content-Type':e.media_type,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(e.file_name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    }
+    const order=await first('SELECT id FROM work_orders WHERE id=? AND laboratory_id=?',[url.searchParams.get('order'),w.laboratoryId]); assert(order,'Orden no encontrada.',404);
+    const files=await rows('SELECT id,file_name,size_bytes,created_at FROM evidence WHERE work_order_id=? ORDER BY created_at DESC',[order.id]);
+    const events=await rows('SELECT a.action,a.occurred_at,a.payload,u.full_name FROM audit_events a LEFT JOIN users u ON u.id=a.actor_user_id WHERE a.organization_id=? AND a.entity_id=? ORDER BY a.occurred_at DESC LIMIT 30',[w.organizationId,order.id]);
+    return Response.json({files,events},{headers:{'Cache-Control':'no-store'}});
+  } catch(e) { return failure(e); }
+}
+export async function evidencePost(request:Request) {
+  try {
+    assert(hasValidOrigin(request),'Origen no permitido.',403); const {workspace:w}=await scope(); writer(w);
+    assert(env.BUCKET,'Almacenamiento de archivos no disponible.',503);
+    assert(Number(request.headers.get('content-length')??0)<=10_500_000,'El archivo supera 10 MB.',413);
+    const form=await request.formData(); const file=form.get('file');
+    assert(file instanceof File && file.size>0 && file.size<=10_000_000,'Adjunta un archivo de hasta 10 MB.');
+    assert(['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type),'Formatos permitidos: JPG, PNG, WEBP y PDF.');
+    const o=await first('SELECT * FROM work_orders WHERE id=? AND laboratory_id=?',[text(form.get('orderId')),w.laboratoryId]); assert(o,'Orden no encontrada.',404);
+    assert(['open','assigned','in_progress','blocked'].includes(o.status),'No se pueden añadir archivos a una orden enviada a revisión.');
+    if(w.role==='technician') assert(o.assigned_user_id===w.userId,'Solo puedes adjuntar a tus órdenes.',403);
+    const id=crypto.randomUUID(), key=`${w.organizationId}/${id}`, name=file.name.replace(/[\r\n]/g,'').slice(0,180), ts=now();
+    const buffer=await file.arrayBuffer(); const checksum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))).map(b=>b.toString(16).padStart(2,'0')).join('');
+    await env.BUCKET.put(key,buffer,{httpMetadata:{contentType:file.type}});
+    try {
+      const result=await db().batch([
+        stmt(`INSERT INTO evidence (id,organization_id,work_order_id,asset_id,object_key,file_name,media_type,size_bytes,checksum,uploaded_by_user_id,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM work_orders WHERE id=? AND version=? AND status IN ('open','assigned','in_progress','blocked'))`,[id,w.organizationId,o.id,o.asset_id,key,name,file.type,file.size,checksum,w.userId,ts,o.id,o.version]),
+        audit(w,'work_order',o.id,'evidence.added',{name,checksum},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'La orden cambió. Vuelve a adjuntar tras actualizar.',409);
+    } catch(e) { await env.BUCKET.delete(key); throw e; }
+    return Response.json({ok:true});
+  } catch(e) { return failure(e); }
+}
+

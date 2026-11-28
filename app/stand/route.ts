@@ -1,0 +1,3 @@
+const closed = () => new Response('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demostración finalizada</title><body style="font-family:system-ui;background:#102923;color:#eef8f3;padding:12vw"><h1>Esta demostración ya no está disponible.</h1><p>El acceso de la feria ha finalizado.</p></body></html>', { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
+export const GET = closed;
+export const HEAD = closed;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Manrope, Space_Grotesk, Urbanist } from 'next/font/google';
 import './globals.css';
+import './feria/feria.css';
 
 const manrope = Manrope({
   variable: '--font-body',
@@ -24,7 +25,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://mantis-ia-gabo.juancalderonx.chatgpt.site'),
+  metadataBase: new URL('https://mantis.juancalderonx.chatgpt.site'),
   title: 'Mantis | Gestión de mantenimiento',
   description:
     'Plataforma visual para planificar y documentar el mantenimiento preventivo de maquinaria.',
