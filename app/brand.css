@@ -1,0 +1,37 @@
+/* Identidad de marca Mantis-IA (dossier de noviembre de 2026).
+   Una sola fuente de verdad para colores y tipografías: las pantallas leen estas variables.
+   Familias (cargadas en layout.tsx): Space Grotesk (títulos), Manrope (texto),
+   Urbanist (cifras y métricas), IBM Plex Mono (códigos y datos). */
+:root {
+  /* Paleta principal */
+  --mantis-navy: #07172e;          /* Azul noche: base, portadas, navegación */
+  --mantis-lime: #c7ff4a;          /* Lima Mantis: énfasis y selección */
+  --mantis-teal: #35dec7;          /* Turquesa: acentos e interacción */
+  --mantis-panel: #10264a;         /* Panel profundo */
+  --mantis-text: #eaf1ff;          /* Blanco frío */
+  --mantis-muted: #b7c5d9;         /* Texto secundario sobre oscuro */
+  --mantis-border: #284b78;        /* Borde azul */
+
+  /* Acentos y superficies */
+  --mantis-violet: #7051ff;        /* Violeta gráfico (banner, halo de Tyx) */
+  --mantis-violet-soft: #9c80ff;
+  --mantis-blue: #0c79d8;          /* Azul activo: indicadores */
+  --mantis-action: #087867;        /* Verde acción: botones del producto */
+  --mantis-action-hover: #066252;
+  --mantis-surface: #f4f7fb;       /* Fondo claro del producto */
+  --mantis-aqua: #4ce4dc;
+
+  /* Derivados para interfaz clara (no son colores nuevos de marca: neutros azulados y semánticos) */
+  --mantis-ink: #10264a;           /* Texto principal sobre claro = panel profundo */
+  --mantis-ink-soft: #5c6e89;      /* Texto secundario sobre claro (contraste ≥ 4.9:1) */
+  --mantis-line: #dce4f0;
+  --mantis-line-strong: #c3d0e4;
+  --mantis-tint: #eef3fa;
+
+  --mantis-radius: 14px;
+  --mantis-shadow: 0 1px 2px rgb(7 23 46 / 5%), 0 8px 24px rgb(7 23 46 / 4%);
+}
+
+html { background: var(--mantis-surface); }
+body { color: var(--mantis-ink); background: var(--mantis-surface); font-family: var(--font-body), system-ui, sans-serif; }
+::selection { background: var(--mantis-lime); color: var(--mantis-navy); }
