@@ -71,3 +71,7 @@ Las pruebas de integración crean cuentas y datos sintéticos; solo aceptan `loc
 Ver `docs/product/RESPALDOS_CARGA_Y_AVISOS.md`. Atajos: `npm run drill:backup` y `npm run drill:load`.
 Pruebas nuevas: `node tests/notifications.integration.mjs`. Después de añadir la migración 0005 hay que volver a
 aplicar las migraciones a la base local (ver arriba).
+
+## Indicadores
+
+Fórmulas y casos límite en `docs/product/INDICADORES.md`. Prueba: `node tests/indicators.integration.mjs`.

@@ -7,6 +7,7 @@ import { findProductWorkspace } from '@/lib/server/product-access';
 import { canTransitionWorkOrder, workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
+import { computeIndicators, isOverdueOrder, isPending, periodStart, PERIODS, FORMULAS } from '@/lib/indicators';
 import { assignmentMessage, digestMessage, mailConfig, sendEmail, type DigestItem } from '@/lib/notifications';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
 
@@ -46,6 +47,9 @@ const assetSelect = `SELECT a.*,m.id AS meter_id,m.type AS meter_type,m.unit,m.c
 const planSelect = `SELECT p.*,a.code AS asset_code,a.name AS asset_name,a.location,m.current_value,m.unit,m.last_reading_at,(SELECT v.checklist FROM plan_versions v WHERE v.plan_id=p.id AND v.version=p.current_version) AS checklist FROM preventive_plans p JOIN assets a ON a.id=p.asset_id LEFT JOIN meters m ON m.asset_id=a.id`;
 const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status,e.checklist_results,e.technician_user_id AS executor_user_id FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id`;
 
+const PENDING_SQL = "('open','assigned','in_progress','blocked')";
+/** Órdenes abiertas (no validadas ni canceladas) con la lectura actual de su equipo: base de tarjetas e indicadores. */
+const openOrderRows = (laboratoryId: string) => rows("SELECT o.status,o.due_at,o.due_meter_value,o.created_at,m.current_value FROM work_orders o LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE o.laboratory_id=? AND o.status NOT IN ('validated','cancelled')", [laboratoryId]);
 const VERSION_INSERT = 'INSERT INTO plan_versions (id,plan_id,version,title,procedure,checklist,trigger_type,interval_usage,interval_days,schedule_basis,source,change_note,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
 
 export async function GET(request: Request) {
@@ -66,6 +70,22 @@ export async function GET(request: Request) {
       assert(order, 'Orden no encontrada.', 404);
       return Response.json({ order }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    const today = dayInZone(new Date(), w.timezone);
+    if (url.searchParams.get('indicators') === '1') {
+      const asked = Number(url.searchParams.get('days'));
+      const days = (PERIODS as readonly number[]).includes(asked) ? asked : 30;
+      const from = periodStart(today, days);
+      const [open, validated, created, closed, plans] = await Promise.all([
+        openOrderRows(w.laboratoryId),
+        rows("SELECT o.due_at,o.due_meter_value,e.performed_at,e.meter_value FROM work_orders o JOIN maintenance_executions e ON e.work_order_id=o.id WHERE o.laboratory_id=? AND o.status='validated' AND substr(e.performed_at,1,10)>=? AND substr(e.performed_at,1,10)<=?", [w.laboratoryId, from, today]),
+        first("SELECT COUNT(*) AS n FROM work_orders WHERE laboratory_id=? AND status<>'cancelled' AND substr(created_at,1,10)>=?", [w.laboratoryId, from]),
+        first("SELECT COUNT(*) AS n FROM work_orders o JOIN maintenance_executions e ON e.work_order_id=o.id WHERE o.laboratory_id=? AND o.status='validated' AND substr(e.validated_at,1,10)>=?", [w.laboratoryId, from]),
+        rows(`${planSelect} WHERE a.laboratory_id=? AND p.active=1 AND a.status='active' AND NOT EXISTS (SELECT 1 FROM work_orders wo WHERE wo.preventive_plan_id=p.id AND wo.status NOT IN ('validated','cancelled')) LIMIT 5000`, [w.laboratoryId]),
+      ]);
+      const plansWithoutOrder = plans.filter(p => planAssessment(p as OperationalPlan, today).state === 'overdue').length;
+      const indicators = computeIndicators({ open: open as never, validated: validated as never, plansWithoutOrder, created: Number(created?.n ?? 0), closed: Number(closed?.n ?? 0), today, days });
+      return Response.json({ indicators, formulas: FORMULAS }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (url.searchParams.get('notifications') === '1') {
       manager(w);
       const counts = await first("SELECT COALESCE(SUM(status='pending'),0) AS pending, COALESCE(SUM(status='sent'),0) AS sent, COALESCE(SUM(status='failed'),0) AS failed FROM notifications WHERE laboratory_id=?", [w.laboratoryId]);
@@ -76,7 +96,8 @@ export async function GET(request: Request) {
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get('page')) || 1))), size = 25;
     const search = `%${q.replace(/[!%_]/g, '!$&')}%`;
     const members = await rows('SELECT u.id,u.full_name,u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.laboratory_id=? AND u.status=? ORDER BY u.full_name', [w.laboratoryId, 'active']);
-    const stats = await first(`SELECT COUNT(*) AS total, SUM(status NOT IN ('validated','cancelled')) AS pending, SUM(status='blocked') AS blocked, SUM(status='completed') AS review FROM work_orders WHERE laboratory_id=?`, [w.laboratoryId]);
+    const openRows = await openOrderRows(w.laboratoryId);
+    const stats = { total: openRows.length, pending: openRows.filter(o => isPending(o.status)).length, overdue: openRows.filter(o => isOverdueOrder(o as never, today)).length, blocked: openRows.filter(o => o.status === 'blocked').length, review: openRows.filter(o => o.status === 'completed').length };
     let items: Row[] = [], total = 0;
     if (view === 'assets') {
       const inactive = url.searchParams.get('inactive') === '1';
@@ -92,9 +113,10 @@ export async function GET(request: Request) {
       total = Number((await first(`SELECT COUNT(*) AS n FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE ${where}`, values))?.n ?? 0);
     } else {
       const status = text(url.searchParams.get('status'));
+      const overdue = url.searchParams.get('overdue') === '1';
       const mine = url.searchParams.get('mine') === '1';
-      const where = `o.laboratory_id=? AND (a.code LIKE ? ESCAPE '!' OR a.name LIKE ? ESCAPE '!' OR o.task LIKE ? ESCAPE '!' OR o.code LIKE ? ESCAPE '!') ${view === 'history' ? "AND o.status IN ('validated','cancelled')" : "AND o.status NOT IN ('validated','cancelled')"} ${status ? 'AND o.status=?' : ''} ${mine ? 'AND o.assigned_user_id=?' : ''} ${assetId ? 'AND o.asset_id=?' : ''}`;
-      const values = [w.laboratoryId, search, search, search, search, ...(status ? [status] : []), ...(mine ? [w.userId] : []), ...(assetId ? [assetId] : [])];
+      const where = `o.laboratory_id=? AND (a.code LIKE ? ESCAPE '!' OR a.name LIKE ? ESCAPE '!' OR o.task LIKE ? ESCAPE '!' OR o.code LIKE ? ESCAPE '!') ${view === 'history' ? "AND o.status IN ('validated','cancelled')" : "AND o.status NOT IN ('validated','cancelled')"} ${status === 'pending' ? `AND o.status IN ${PENDING_SQL}` : status ? 'AND o.status=?' : ''} ${overdue ? `AND o.status IN ${PENDING_SQL} AND (substr(o.due_at,1,10)<? OR (o.due_meter_value IS NOT NULL AND m.current_value>=o.due_meter_value))` : ''} ${mine ? 'AND o.assigned_user_id=?' : ''} ${assetId ? 'AND o.asset_id=?' : ''}`;
+      const values = [w.laboratoryId, search, search, search, search, ...(status && status !== 'pending' ? [status] : []), ...(overdue ? [today] : []), ...(mine ? [w.userId] : []), ...(assetId ? [assetId] : [])];
       const order = `ORDER BY CASE o.status WHEN 'completed' THEN 0 WHEN 'blocked' THEN 1 ELSE 2 END, CASE o.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,o.due_at IS NULL,o.due_at,o.created_at`;
       if (url.searchParams.get('export') === '1') {
         // Export iterates bounded pages instead of materializing the full history.
@@ -110,7 +132,7 @@ export async function GET(request: Request) {
         return new Response(body, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="mantis-trabajos.csv"', 'Cache-Control': 'no-store' } });
       }
       items = await rows(`${orderSelect} WHERE ${where} ${order} LIMIT ? OFFSET ?`, [...values, size, (page - 1) * size]);
-      total = Number((await first(`SELECT COUNT(*) AS n FROM work_orders o JOIN assets a ON a.id=o.asset_id WHERE ${where}`, values))?.n ?? 0);
+      total = Number((await first(`SELECT COUNT(*) AS n FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE ${where}`, values))?.n ?? 0);
     }
     let detail = null;
     if (assetId) {

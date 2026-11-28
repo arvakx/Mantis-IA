@@ -1,0 +1,81 @@
+'use client';
+/* Vista «Indicadores»: cumplimiento y carga de trabajo, con la fórmula de cada número a la vista. */
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Indicators } from '@/lib/indicators';
+import styles from './workspace.module.css';
+
+type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog', string>;
+type Loaded = { indicators: Indicators; formulas: Formulas };
+
+const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+function Card({ label, value, note, formula, onOpen, openLabel, tone }: {
+  label: string; value: ReactNode; note?: ReactNode; formula: string; onOpen?: () => void; openLabel?: string; tone?: 'alert';
+}) {
+  return <article className={styles.indicator} data-tone={tone}>
+    <span>{label}</span>
+    <strong>{value}</strong>
+    {note && <small>{note}</small>}
+    {onOpen && <button type="button" onClick={onOpen}>{openLabel ?? 'Ver lista'}</button>}
+    <details><summary>¿Cómo se calcula?</summary><p>{formula}</p></details>
+  </article>;
+}
+
+export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory }: {
+  onOpenWork: (filters: { status?: string; overdue?: boolean }) => void; onOpenPlans: () => void; onOpenHistory: () => void;
+}) {
+  const [days, setDays] = useState(30);
+  const [loaded, setLoaded] = useState<{ days: number; data: Loaded } | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/product/workspace?indicators=1&days=${days}`, { cache: 'no-store' })
+      .then(async r => { const b = (await r.json()) as Loaded & { error?: string }; if (!r.ok) throw new Error(b.error ?? 'No se pudieron calcular los indicadores.'); return b; })
+      .then(b => { if (live) { setLoaded({ days, data: b }); setError(''); } })
+      .catch(e => { if (live) setError((e as Error).message); });
+    return () => { live = false; };
+  }, [days]);
+
+  const data = loaded?.days === days ? loaded.data : null;
+  const i = data?.indicators, f = data?.formulas;
+  return <div className={styles.indicators}>
+    <div className={styles.inline}>
+      <label className={styles.periodPicker}><span>Período</span>
+        <select value={days} onChange={e => setDays(Number(e.target.value))} aria-label="Período de los indicadores">
+          <option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option><option value={365}>Últimos 12 meses</option>
+        </select></label>
+      {i && <small>Del {day(i.period.from)} al {day(i.period.to)} (hora de Bogotá).</small>}
+    </div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {!i && !error && <p>Calculando…</p>}
+    {i && f && <>
+      <h3>Ahora</h3>
+      <div className={styles.indGrid}>
+        <Card label="Pendientes" value={i.pending} note="Por ejecutar o en ejecución, sin contar las Por validar." formula={f.pending} onOpen={() => onOpenWork({ status: 'pending' })} />
+        <Card label="Por validar" value={i.review} note="El trabajo está hecho; falta la validación." formula={f.review} onOpen={() => onOpenWork({ status: 'completed' })} />
+        <Card label="Vencidos" value={i.overdue} tone={i.overdue > 0 ? 'alert' : undefined} note={i.pending ? `${Math.round((i.overdue / i.pending) * 100)} % de los pendientes` : 'No hay pendientes'} formula={f.overdue} onOpen={() => onOpenWork({ overdue: true })} />
+        <Card label="Planes vencidos sin orden" value={i.plansWithoutOrder} tone={i.plansWithoutOrder > 0 ? 'alert' : undefined} note="Nadie está actuando sobre ellos todavía." formula={f.plansWithoutOrder} onOpen={onOpenPlans} openLabel="Ir a Planificación" />
+      </div>
+      <h3>En el período</h3>
+      <div className={styles.indGrid}>
+        <Card
+          label="Terminados a tiempo"
+          value={i.onTime.percent === null ? '—' : `${i.onTime.percent} %`}
+          note={i.onTime.withDeadline === 0
+            ? 'Aún no hay órdenes validadas con fecha o meta en este período.'
+            : `${i.onTime.onTime} de ${i.onTime.withDeadline} ${plural(i.onTime.withDeadline, 'orden validada', 'órdenes validadas')} con fecha o meta; ${i.onTime.late} tarde.`}
+          formula={f.onTime} onOpen={onOpenHistory} openLabel="Ver historial" />
+        <Card
+          label="Trabajo acumulado"
+          value={i.backlog.total}
+          note={<>
+            {i.backlog.total === 0 ? 'No hay trabajo abierto.' : <>Edad promedio {i.backlog.averageAge} días; la más antigua, {i.backlog.oldest} días.<br />0–7 días: {i.backlog.ages.upTo7} · 8–30: {i.backlog.ages.from8To30} · más de 30: {i.backlog.ages.over30}</>}
+            <br />Creadas: {i.backlog.created} · Cerradas: {i.backlog.closed} · Neto: {i.backlog.net > 0 ? `+${i.backlog.net}` : i.backlog.net}
+          </>}
+          formula={f.backlog} />
+      </div>
+    </>}
+  </div>;
+}
