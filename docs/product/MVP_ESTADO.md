@@ -21,14 +21,16 @@ Fecha: 1 de diciembre de 2026. Todo lo descrito está en el repositorio y corre 
 
 - **113 pruebas unitarias** (reglas de planes, listas, indicadores, avisos, contraseñas, etc.).
 - **7 pruebas de integración** contra el servidor local (`npm run test:integration`): flujo completo de órdenes, versionado, separación de funciones y equipos, avisos, indicadores con cifras previstas de antemano, recuperación de contraseña y copiado de planes con hoja de vida.
-- Lint y tipos sin errores; build correcto.
+- Lint y tipos sin errores; build correcto; `wrangler deploy --dry-run` arma el servidor y reconoce la base y el almacén.
+- **Actualización de una base antigua con datos** (`node scripts/drill/migration-upgrade.mjs`): 10 comprobaciones, sin pérdida ni cambio de datos.
+- **Comprobación tras publicar** (`node scripts/smoke-test.mjs <dirección>`): ligera y completa.
 - **Respaldo y restauración** ensayados con verificación de contenido y de archivos (`npm run drill:backup`); **prueba de carga** con 5.000 órdenes y con 24.000 (`npm run drill:load`).
 - Revisión visual en pantalla de escritorio y móvil, y **contraste de color** (WCAG AA) verificado.
 - Comprobado a mano en pantalla: subida de una foto como evidencia, copiado de un plan a 2 equipos y restablecimiento de contraseña con el enlace del correo de prueba.
 
 ## Lo que NO es software y sigue pendiente
 
-1. **Dónde vive:** hosting en tu propia cuenta (propuesta: Cloudflare con despliegue desde GitHub). La web pública sigue con una versión vieja y no sé si aplicaría sola las migraciones nuevas.
+1. **Publicar:** se hará con Codex (Sites), siguiendo `DESPLIEGUE_CODEX.md`, que incluye el mensaje listo para pegar y cómo verificar el resultado con `scripts/smoke-test.mjs`. La web pública sigue con la versión vieja hasta entonces. La actualización de una base con datos viejos ya está probada (`scripts/drill/migration-upgrade.mjs`). Alternativa más adelante: una cuenta propia de Cloudflare.
 2. **Correo real:** hay que elegir el servicio y verificar el dominio. El envío con Resend está escrito pero **no se probó contra el servicio real**; hasta entonces los avisos quedan guardados en espera y «olvidé mi contraseña» no envía nada (queda el código del responsable).
 3. **Programar el resumen diario** de vencidos (una llamada diaria a `POST /api/product/notifications`).
 4. **Ensayar respaldo, restauración y carga en la cuenta real**: lo hecho prueba el método en un entorno simulado.

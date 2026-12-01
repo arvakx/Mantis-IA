@@ -87,3 +87,7 @@ Resumen de lo construido y de lo pendiente: `docs/product/MVP_ESTADO.md`.
 Todas las pruebas de integración juntas (servidor local en marcha, sin `.dev.vars` de correo): `npm run test:integration`.
 Si añades migraciones (hoy hasta la 0006), vuelve a aplicarlas a la base local como se explica arriba.
 Para ver los correos (avisos y «olvidé mi contraseña») sin servicio real: crea `.dev.vars` con `MAIL_PROVIDER=console` y reinicia; se imprimen en la consola del servidor. Bórralo antes de correr las pruebas de integración.
+
+## Antes y después de publicar
+
+`node scripts/drill/migration-upgrade.mjs` prueba la actualización de una base antigua con datos. `node scripts/smoke-test.mjs <dirección>` comprueba una versión publicada (agrega `--completo --confirmo-datos-de-prueba` para recorrer el flujo entero). Guía completa: `docs/product/DESPLIEGUE_CODEX.md`.

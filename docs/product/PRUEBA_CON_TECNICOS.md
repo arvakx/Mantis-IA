@@ -23,7 +23,7 @@ No estamos evaluando a la persona: evaluamos el programa. Si alguien se equivoca
 4. Deja **dos ventanas**: una con la sesión del técnico (cerrada, lista para que entre) y otra, en modo incógnito, **con tu sesión de responsable** ya iniciada (la usarás en la tarea 9).
 5. Ten a mano **3 fotos de ejemplo** en una carpeta del escritorio (por ejemplo, de una balanza o un equipo cualquiera) para la tarea de evidencia.
 6. Imprime las hojas: **tarjetas de tareas** (una por técnico), **hoja del observador** (una por técnico) y **cuestionario** (una por técnico).
-7. Cada técnico trabaja en **tu computador**, con tu supervisión. Probar desde su celular aún no es posible: el sistema corre solo en tu equipo (el despliegue quedó para después).
+7. **Dónde se hace la prueba.** Mientras el sistema no esté publicado, cada técnico trabaja en **tu computador**, con tu supervisión. Cuando esté publicado (`DESPLIEGUE_CODEX.md`), pueden usar **su propio celular** con la dirección pública: es la mejor prueba, porque es como lo usarán de verdad. En ese caso, no uses `npm run pilot:prepare` (solo funciona en tu equipo): crea el laboratorio de práctica con tu cuenta y envía invitaciones desde «Equipo y accesos».
 
 > Cada técnico usa una cuenta distinta y tiene su propia orden, así que las sesiones no se estorban. Si repites la preparación, se crea un laboratorio nuevo y las claves anteriores dejan de servir.
 

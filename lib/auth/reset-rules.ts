@@ -3,6 +3,7 @@
 export const RESET_TTL_MINUTES = 60;
 export const FORGOT_MAX_ATTEMPTS = 3;
 export const RESET_MAX_ATTEMPTS = 8;
+export const REGISTER_MAX_ATTEMPTS = 10;
 export const ATTEMPT_WINDOW_MS = 15 * 60_000;
 
 export type ResetRow = { usedAt: string | null; expiresAt: string };

@@ -83,4 +83,13 @@ await call(`${WS}?view=work`, null, { cookie: sessionB, expected: 401 });     //
 await login(tech.email, newPassword, 401);
 await login(tech.email, third);
 console.log('PASS cambiar contraseña: valida la actual, cierra las otras sesiones y conserva esta');
+// 5) Registro abierto: una misma conexión no puede crear cuentas sin límite
+const crowd = `10.77.${stamp % 250}.${(stamp >> 2) % 250}`;
+for (let i = 0; i < 10; i++) {
+  const r = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { origin: base, 'content-type': 'application/json', 'x-forwarded-for': crowd }, body: JSON.stringify({ email: `masivo${i}-${stamp}@example.test`, password, fullName: `QA masivo ${i}` }) });
+  assert.equal(r.status, 201, await r.text());
+}
+const blocked = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { origin: base, 'content-type': 'application/json', 'x-forwarded-for': crowd }, body: JSON.stringify({ email: `masivo11-${stamp}@example.test`, password, fullName: 'QA masivo 11' }) });
+assert.equal(blocked.status, 429);
+console.log('PASS registro abierto: máximo 10 cuentas por conexión cada 15 minutos');
 console.log('PASS QA de recuperación y cambio de contraseña completa');
