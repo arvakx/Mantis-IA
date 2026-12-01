@@ -19,6 +19,10 @@ const step = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ?
 const get = (path, init = {}) => fetch(`${base}${path}`, { redirect: 'manual', ...init });
 
 // ---------- Nivel ligero ----------
+for (const path of ['/', '/feria', '/stand']) {
+  const r = await get(path);
+  step(path + ' abre el MVP', [302, 303, 307, 308].includes(r.status) && r.headers.get('location') === '/product', 'HTTP ' + r.status);
+}
 for (const [path, expected, mustInclude] of [['/login', 200, 'Mantis-IA'], ['/registro', 200, 'Mantis-IA'], ['/recuperar', 200, 'contraseña'], ['/restablecer', 200, 'contraseña']]) {
   const r = await get(path); const html = await r.text();
   step(`${path} abre`, r.status === expected && html.includes(mustInclude), `HTTP ${r.status}`);
