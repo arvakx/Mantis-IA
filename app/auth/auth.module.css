@@ -46,7 +46,7 @@
 .storyFoot svg { width: 17px; color: var(--mantis-teal); }
 
 /* ---------- Formulario (claro) ---------- */
-.formPanel { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 34px 7vw; }
+.formPanel { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 84px 7vw 34px; }
 .back { position: absolute; top: 36px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--mantis-ink-soft); }
 .back:hover { color: var(--mantis-action); }
 .back svg { width: 17px; }
@@ -119,3 +119,7 @@
   .security { font-size: 10.5px; }
   .legal { margin-top: 18px; padding-inline: 10px; }
 }
+
+.form small a { color: var(--mantis-action); font-weight: 700; text-decoration: none; }
+.form small a:hover { text-decoration: underline; }
+a.submit { text-decoration: none; }

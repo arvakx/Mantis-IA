@@ -106,3 +106,19 @@ export async function sendEmail(
     return { ok: false, error: `No se pudo contactar el servicio de correo: ${(e as Error).message}`.slice(0, 250) };
   }
 }
+
+/** Correo de «olvidé mi contraseña» con el enlace de un solo uso (vence en 1 hora). */
+export function resetMessage(i: { name: string; link: string }): Message {
+  return {
+    subject: 'Mantis-IA: crea una contraseña nueva',
+    body: [
+      `Hola ${clean(i.name)},`,
+      '',
+      'Recibimos una solicitud para crear una contraseña nueva en tu cuenta de Mantis-IA.',
+      '',
+      `Abre este enlace (sirve una sola vez y vence en 1 hora): ${i.link}`,
+      '',
+      'Si no fuiste tú, ignora este correo: tu contraseña actual sigue funcionando.',
+    ].join('\n'),
+  };
+}

@@ -96,7 +96,7 @@ Sin configuración, los avisos quedan **en espera** (no se pierden). Variables (
 | `CRON_SECRET` (16+ caracteres) | Permite que un programador externo llame `POST /api/product/notifications` con el encabezado `x-cron-secret` para preparar y enviar los resúmenes de todos los laboratorios. Sin esta variable la ruta responde 404. |
 
 **Pendiente (depende del hosting):** programar la llamada diaria (por ejemplo un Cron Trigger de Cloudflare a las 7:00 hora de
-Bogotá) y elegir el servicio de correo. La recuperación de contraseña también necesita correo y se puede montar sobre esta misma bandeja.
+Bogotá) y elegir el servicio de correo. «Olvidé mi contraseña» ya está construido y usa el mismo envío de correo (sin pasar por la bandeja, para no guardar el enlace); mientras no haya servicio de correo, el responsable entrega un código desde «Equipo y accesos».
 
 ### Pruebas
 

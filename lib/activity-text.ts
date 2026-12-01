@@ -33,6 +33,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'asset.updated': return `Equipo editado. Cambió: ${Array.isArray(d.fields) ? d.fields.map(str).filter(Boolean).join(', ') : 'datos'}.`;
     case 'asset.deactivated': return withReason('Equipo desactivado', str(d.reason)) + '.';
     case 'asset.reactivated': return 'Equipo reactivado.';
+    case 'account.reset_issued': return `Se entregó un código para restablecer la contraseña de ${str(d.target) || 'una persona'}.`;
     case 'meter.reading': return `Lectura registrada: ${str(d.value)} (anterior: ${str(d.previous)}).`;
     case 'plan.approved': return `Plan «${str(d.title)}» aprobado (versión 1).`;
     case 'plan.updated': {

@@ -2,10 +2,18 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, Gauge, ShieldCheck, Wrench } from 'lucide-react';
 import { AuthForm } from './auth-form';
+import { RecoveryForm } from './recovery-form';
 import styles from './auth.module.css';
 
-export function AuthShell({ mode, next }: { mode: 'login' | 'register'; next?: string }) {
-  const register = mode === 'register';
+const HEADINGS = {
+  login: { tag: 'BIENVENIDO DE NUEVO', title: 'Ingresa a tu laboratorio', text: 'Continúa administrando tus activos, planes y órdenes de trabajo.' },
+  register: { tag: 'NUEVA CUENTA', title: 'Comienza con Mantis-IA', text: 'Crea tu cuenta y configura el primer laboratorio de tu organización.' },
+  forgot: { tag: 'RECUPERAR ACCESO', title: '¿Olvidaste tu contraseña?', text: 'Escribe tu correo y te enviaremos las instrucciones. Si no te llegan, tu responsable puede darte un código.' },
+  reset: { tag: 'NUEVA CONTRASEÑA', title: 'Crea una contraseña nueva', text: 'Elige una contraseña segura. Al guardarla se cerrarán las demás sesiones de tu cuenta.' },
+} as const;
+
+export function AuthShell({ mode, next, token }: { mode: 'login' | 'register' | 'forgot' | 'reset'; next?: string; token?: string }) {
+  const heading = HEADINGS[mode];
   return (
     <main className={styles.page}>
       <section className={styles.storyPanel}>
@@ -28,8 +36,8 @@ export function AuthShell({ mode, next }: { mode: 'login' | 'register'; next?: s
         <div className={styles.mobileBrand}><Image src="/brand/simbolo-96.png" alt="" width={38} height={38} /><strong>Mantis-IA</strong></div>
         <Link href="/" className={styles.back}><ArrowLeft /> Inicio</Link>
         <div className={styles.formCard}>
-          <div className={styles.formHeading}><span>{register ? 'NUEVA CUENTA' : 'BIENVENIDO DE NUEVO'}</span><h2>{register ? 'Comienza con Mantis-IA' : 'Ingresa a tu laboratorio'}</h2><p>{register ? 'Crea tu cuenta y configura el primer laboratorio de tu organización.' : 'Continúa administrando tus activos, planes y órdenes de trabajo.'}</p></div>
-          <AuthForm mode={mode} next={next} />
+          <div className={styles.formHeading}><span>{heading.tag}</span><h2>{heading.title}</h2><p>{heading.text}</p></div>
+          {mode === 'forgot' || mode === 'reset' ? <RecoveryForm mode={mode} token={token} /> : <AuthForm mode={mode} next={next} />}
         </div>
         <p className={styles.legal}>Al continuar aceptas utilizar Mantis-IA de forma responsable y registrar únicamente información autorizada.</p>
       </section>

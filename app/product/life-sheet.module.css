@@ -1,0 +1,38 @@
+/* Hoja de vida del equipo: pensada para leerse en pantalla y para imprimirse en A4. */
+.page { max-width: 210mm; margin: 0 auto; padding: 16px 14mm 24mm; color: var(--mantis-ink); font: 13px/1.55 var(--font-body), system-ui, sans-serif; background: #fff; min-height: 100vh; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 -14mm 16px; padding: 12px 14mm; background: var(--mantis-navy); color: var(--mantis-muted); font-size: 12px; }
+.bar button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--mantis-lime); color: var(--mantis-navy); font: 700 13px var(--font-body), sans-serif; cursor: pointer; }
+.bar button:focus-visible { outline: 2px solid var(--mantis-teal); outline-offset: 2px; }
+.head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 3px solid var(--mantis-navy); }
+.head img { width: 44px; height: 44px; object-fit: contain; }
+.head h1 { margin: 0; font: 700 24px/1.1 var(--font-display), sans-serif; letter-spacing: -.02em; }
+.head p { margin: 3px 0 0; color: var(--mantis-ink-soft); }
+.code { margin-left: auto; padding: 6px 12px; border-radius: 10px; background: var(--mantis-navy); color: var(--mantis-lime); font: 600 15px var(--font-tech), monospace; }
+.page h2 { margin: 20px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--mantis-line-strong); font: 700 15px var(--font-display), sans-serif; color: var(--mantis-ink); }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 22px; margin: 0 0 10px; }
+.grid div { display: flex; gap: 8px; border-bottom: 1px dotted var(--mantis-line-strong); padding: 3px 0; }
+.grid dt { flex: none; width: 38%; font-weight: 700; color: var(--mantis-ink-soft); }
+.grid dd { margin: 0; overflow-wrap: anywhere; }
+.table { width: 100%; margin: 6px 0 10px; border-collapse: collapse; font-size: 12px; }
+.table th, .table td { padding: 5px 7px; border: 1px solid var(--mantis-line-strong); text-align: left; vertical-align: top; }
+.table th { background: var(--mantis-tint); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--mantis-ink-soft); }
+.table small { display: block; color: var(--mantis-ink-soft); }
+.table tr[data-fail=true] td { color: #a3261b; font-weight: 700; }
+.order { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--mantis-line-strong); border-radius: 10px; break-inside: avoid; }
+.order > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; margin-bottom: 6px; }
+.order > header strong { font: 700 14px var(--font-display), sans-serif; }
+.order > header span { color: var(--mantis-ink-soft); font-size: 12px; }
+.order p { margin: 4px 0; }
+.events { margin: 4px 0; padding: 0; list-style: none; font-size: 12px; }
+.events li { padding: 3px 0; border-bottom: 1px dotted var(--mantis-line-strong); }
+.events span { display: inline-block; min-width: 38mm; color: var(--mantis-ink-soft); }
+.foot { margin-top: 24px; padding-top: 10px; border-top: 1px solid var(--mantis-line-strong); font-size: 11px; color: var(--mantis-ink-soft); }
+.error { padding: 12px 14px; border-radius: 10px; background: #fde9e7; color: #a3261b; }
+
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .page { padding-inline: 12px; } .bar { margin-inline: -12px; padding-inline: 12px; } .table { display: block; overflow-x: auto; } }
+@media print {
+  .bar { display: none; }
+  .page { max-width: none; padding: 0; min-height: 0; }
+  .order, .table tr { break-inside: avoid; }
+  @page { size: A4; margin: 13mm; }
+}

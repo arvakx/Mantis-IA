@@ -185,7 +185,7 @@
 .fileInput input { display: block; width: 100%; margin-top: 10px; }
 .preview { max-height: 250px; margin-bottom: 18px; padding: 12px; overflow: auto; border-radius: 10px; background: var(--mantis-surface); }
 .preview p { margin: 5px 0; }
-.member { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.member { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .execution { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--mantis-surface); }
 .qr { padding: 28px; text-align: center; }
 .qr img { display: block; margin: 15px auto; }
@@ -336,3 +336,16 @@
   .tableWrap table[data-view=work] td:nth-child(4)::before, .tableWrap table[data-view=history] td:nth-child(4)::before { content: 'Vencimiento'; }
   .tableWrap table[data-view=plans] td:nth-child(2)::before { content: 'Próximo servicio'; }
 }
+
+.resetBox { display: grid; gap: 8px; margin: 14px 0; padding: 14px; border: 1px solid var(--mantis-action); border-radius: 12px; background: #e3f6f2; }
+.resetBox textarea { width: 100%; font: 500 12px var(--font-tech), monospace; }
+.resetBox small { color: var(--muted); }
+
+.copyList { max-height: 300px; margin: 8px 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.copyList label { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 500; cursor: pointer; }
+.copyList label:last-child { border-bottom: 0; }
+.copyList label[data-off=true] { opacity: .55; cursor: not-allowed; }
+.copyList small { display: block; margin-top: 2px; color: var(--muted); }
+.copyDate { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; font-size: 12px; font-weight: 700; }
+.copyDate small { font-weight: 500; color: var(--muted); }
+.modalBody ul { margin: 8px 0; padding-left: 20px; font-size: 13px; line-height: 1.7; color: var(--muted); }

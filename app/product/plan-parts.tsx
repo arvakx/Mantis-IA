@@ -102,6 +102,74 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
   </form>;
 }
 
+/** Copiar un plan aprobado a otros equipos: elige los equipos y, si se conoce, la fecha del último servicio. */
+export function CopyPlanForm({ plan, saving, onSubmit, onClose }: {
+  plan: Obj; saving: boolean; onSubmit: (payload: Obj) => Promise<Obj | null>; onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [list, setList] = useState<{ items: Obj[]; total: number } | null>(null);
+  const [error, setError] = useState('');
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [date, setDate] = useState('');
+  const [result, setResult] = useState<Obj | null>(null);
+  const needsMeter = plan.trigger_type !== 'calendar';
+
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      fetch(`/api/product/workspace?view=assets&q=${encodeURIComponent(query)}&page=${page}`, { cache: 'no-store' })
+        .then(async r => { const b = (await r.json()) as Obj; if (!r.ok) throw new Error(b.error ?? 'No se pudo cargar la lista.'); return b; })
+        .then(b => { if (live) { setList({ items: b.items, total: b.total }); setError(''); } })
+        .catch(e => { if (live) setError((e as Error).message); });
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [query, page]);
+
+  const eligible = (a: Obj) => a.id !== plan.asset_id && (!needsMeter || Boolean(a.meter_id));
+  const rows = (list?.items ?? []).filter(a => a.id !== plan.asset_id);
+  const count = Object.keys(picked).length;
+  const toggle = (a: Obj, on: boolean) => setPicked(p => { const next = { ...p }; if (on) next[a.id] = a.code; else delete next[a.id]; return next; });
+
+  if (result) {
+    return <div className={styles.modalBody}>
+      <p className={styles.notice}>Se crearon {result.created} {result.created === 1 ? 'plan' : 'planes'} a partir de «{plan.title}».</p>
+      {result.skipped.length > 0 && <><h4>No se copiaron</h4><ul>{result.skipped.map((s: Obj) => <li key={s.asset}><strong>{s.asset}</strong>: {s.reason}</li>)}</ul></>}
+      <p>Los planes copiados parten en la versión 1 con el mismo procedimiento y lista de verificación. Puedes editar cada uno por separado.</p>
+      <button type="button" className={styles.primary} onClick={onClose}>Listo</button>
+    </div>;
+  }
+  return <div className={styles.modalBody}>
+    <p>Copia «{plan.title}» ({plan.asset_code}) a otros equipos. Cada copia queda aprobada en su versión 1 y se edita después por separado.</p>
+    <div className={styles.inline}>
+      <input aria-label="Buscar equipos" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Buscar por código, nombre o ubicación" />
+    </div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {!list && !error && <p>Cargando equipos…</p>}
+    {list && rows.length === 0 && <p>No hay otros equipos con esa búsqueda.</p>}
+    <div className={styles.copyList}>
+      {rows.map(a => <label key={a.id} data-off={!eligible(a)}>
+        <input type="checkbox" disabled={!eligible(a)} checked={a.id in picked} onChange={e => toggle(a, e.target.checked)} />
+        <span><strong>{a.code}</strong> · {a.name}<small>{a.location || 'Sin ubicación'}{!eligible(a) && needsMeter ? ' · sin contador: este plan usa horas o ciclos' : ''}</small></span>
+      </label>)}
+    </div>
+    {list && list.total > 25 && <div className={styles.inline}>
+      <button type="button" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Anterior</button>
+      <small>Página {page} de {Math.ceil(list.total / 25)}</small>
+      <button type="button" disabled={page * 25 >= list.total} onClick={() => setPage(p => p + 1)}>Siguiente</button>
+    </div>}
+    {rows.some(eligible) && <button type="button" onClick={() => rows.filter(eligible).forEach(a => toggle(a, true))}>Seleccionar los de esta página</button>}
+    <label className={styles.copyDate}><span>Fecha del último servicio en estos equipos (si se conoce)</span>
+      <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={e => setDate(e.target.value)} />
+      <small>Sin fecha, el vencimiento queda «pendiente de datos» hasta el primer servicio.</small></label>
+    <button type="button" className={styles.primary} disabled={saving || count === 0 || count > 50} onClick={async () => {
+      const r = await onSubmit({ assetIds: Object.keys(picked), ...(date ? { lastCompletedAt: date } : {}) });
+      if (r) setResult(r);
+    }}>Copiar a {count} {count === 1 ? 'equipo' : 'equipos'}</button>
+    {count > 50 && <small>Puedes copiar a 50 equipos por vez.</small>}
+  </div>;
+}
+
 /** Bloque plegable para desactivar algo exigiendo un motivo. */
 export function DeactivateBox({ label, help, confirmText, saving, onConfirm }: {
   label: string; help: string; confirmText: string; saving: boolean; onConfirm: (reason: string) => void;

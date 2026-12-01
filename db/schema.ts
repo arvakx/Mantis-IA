@@ -97,6 +97,27 @@ export const authAttempts = sqliteTable('auth_attempts', {
   updatedAt: text('updated_at').notNull(),
 });
 
+// Códigos de un solo uso para restablecer la contraseña (se guarda solo su huella, nunca el código).
+export const passwordResets = sqliteTable(
+  'password_resets',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => authAccounts.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+    issuedBy: text('issued_by', { enum: ['self', 'manager'] }).notNull(),
+    issuedByUserId: text('issued_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+  },
+  table => [
+    uniqueIndex('password_resets_token_hash_unique').on(table.tokenHash),
+    index('password_resets_account_idx').on(table.accountId),
+  ],
+);
+
 export const memberships = sqliteTable(
   'memberships',
   {

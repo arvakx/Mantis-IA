@@ -80,3 +80,10 @@ Fórmulas y casos límite en `docs/product/INDICADORES.md`. Prueba: `node tests/
 
 Guía completa en `docs/product/PRUEBA_CON_TECNICOS.md` y hojas para imprimir en `docs/product/prueba-tecnicos/hojas-imprimibles.html`.
 Para preparar el laboratorio ficticio: `npm run pilot:prepare` (las claves quedan en `outputs/piloto-credenciales.md`, que git ignora).
+
+## Estado del MVP y pruebas de integración
+
+Resumen de lo construido y de lo pendiente: `docs/product/MVP_ESTADO.md`.
+Todas las pruebas de integración juntas (servidor local en marcha, sin `.dev.vars` de correo): `npm run test:integration`.
+Si añades migraciones (hoy hasta la 0006), vuelve a aplicarlas a la base local como se explica arriba.
+Para ver los correos (avisos y «olvidé mi contraseña») sin servicio real: crea `.dev.vars` con `MAIL_PROVIDER=console` y reinicia; se imprimen en la consola del servidor. Bórralo antes de correr las pruebas de integración.
