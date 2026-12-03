@@ -164,6 +164,11 @@ export const assets = sqliteTable(
     source: text('source').notNull().default(''),
     // El equipo necesita calibración o verificación metrológica (ISO/IEC 17025, 6.4 y 6.5).
     requiresCalibration: integer('requires_calibration', { mode: 'boolean' }).notNull().default(false),
+    // Criticidad A/B/C con sus tres calificaciones (JSON) y la justificación; el historial queda en audit_events.
+    criticality: text('criticality', { enum: ['A', 'B', 'C'] }),
+    criticalityScores: text('criticality_scores').notNull().default('{}'),
+    criticalityNote: text('criticality_note').notNull().default(''),
+    criticalityAt: text('criticality_at'),
     ...timestamps,
   },
   table => [
@@ -440,6 +445,40 @@ export const calibrationRecords = sqliteTable(
   table => [
     uniqueIndex('calibration_records_work_order_unique').on(table.workOrderId),
     index('calibration_records_asset_idx').on(table.assetId, table.certificateDate),
+  ],
+);
+
+// Falla registrada al cerrar una orden: modo, causa, tiempo parado y efecto en ensayos. Una fila por orden.
+export const failureRecords = sqliteTable(
+  'failure_records',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    laboratoryId: text('laboratory_id')
+      .notNull()
+      .references(() => laboratories.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id')
+      .notNull()
+      .references(() => assets.id, { onDelete: 'cascade' }),
+    workOrderId: text('work_order_id')
+      .notNull()
+      .references(() => workOrders.id, { onDelete: 'cascade' }),
+    failureMode: text('failure_mode').notNull(),
+    cause: text('cause').notNull(),
+    description: text('description').notNull().default(''),
+    downStart: text('down_start'),
+    downEnd: text('down_end'),
+    downtimeHours: real('downtime_hours'),
+    affectedTests: integer('affected_tests', { mode: 'boolean' }).notNull().default(false),
+    affectedDetail: text('affected_detail').notNull().default(''),
+    ...timestamps,
+  },
+  table => [
+    uniqueIndex('failure_records_work_order_unique').on(table.workOrderId),
+    index('failure_records_asset_idx').on(table.assetId),
+    index('failure_records_laboratory_idx').on(table.laboratoryId),
   ],
 );
 

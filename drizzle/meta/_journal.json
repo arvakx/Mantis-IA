@@ -57,6 +57,13 @@
       "when": 1796318168187,
       "tag": "0007_calibraciones",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796321064270,
+      "tag": "0008_criticidad_y_fallas",
+      "breakpoints": true
     }
   ]
 }

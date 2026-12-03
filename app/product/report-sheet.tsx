@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { planKindLabel, resultLabel, pointConforms, type PlanKind, type CalibrationResult } from '@/lib/calibration';
 import { workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { PrintBar } from './print-bar';
+import { FAILURE_CAUSES, FAILURE_MODES, criticalityLabel, type Criticality } from '@/lib/reliability';
 import styles from './life-sheet.module.css';
 
 // Datos de la API con forma variable según el reporte.
@@ -28,9 +29,9 @@ function Inventory({ d }: { d: Obj }) {
     <Figures items={[['Equipos en el reporte', s.total], ['Activos', s.active], ['Fuera de servicio', s.outOfService, s.outOfService > 0], ['Activos sin plan de mantenimiento', s.withoutMaintenancePlan, s.withoutMaintenancePlan > 0], ['Bajo control metrológico', s.underControl], ['Con calibración al día', `${s.calibrationCurrent} de ${s.underControl}`, s.calibrationCurrent < s.underControl]]} />
     <h2>Listado de equipos</h2>
     {d.assets.length === 0 ? <Empty>No hay equipos con estos filtros.</Empty> : <table className={styles.table}>
-      <thead><tr><th>Código</th><th>Equipo</th><th>Ubicación</th><th>Fabricante · modelo · serie</th><th>Disponibilidad</th><th>Próximo mantenimiento</th><th>Calibración</th><th>Última intervención validada</th></tr></thead>
+      <thead><tr><th>Código</th><th>Crit.</th><th>Equipo</th><th>Ubicación</th><th>Fabricante · modelo · serie</th><th>Disponibilidad</th><th>Próximo mantenimiento</th><th>Calibración</th><th>Última intervención validada</th></tr></thead>
       <tbody>{(d.assets as Obj[]).map(a => <tr key={a.id} data-fail={a.availability === 'out_of_service' || ['overdue', 'non_conforming'].includes(a.calibration?.status)}>
-        <td><b>{a.code}</b>{a.status !== 'active' && <small>Desactivado</small>}</td>
+        <td><b>{a.code}</b>{a.status !== 'active' && <small>Desactivado</small>}</td><td>{a.criticality ?? '—'}</td>
         <td>{a.name}<small>{a.type}</small></td><td>{a.location || '—'}</td>
         <td>{[a.manufacturer, a.model].filter(Boolean).join(' · ') || '—'}<small>Serie: {a.serial || '—'}</small></td>
         <td>{availabilityLabel[a.availability] ?? a.availability}</td>
@@ -138,6 +139,36 @@ function Calibrations({ d, rule }: { d: Obj; rule: string }) {
   </>;
 }
 
+function Reliability({ d, formulas, rule }: { d: Obj; formulas: Obj; rule: string }) {
+  const s = d.summary, c = d.criticality;
+  return <>
+    <Figures items={[['Fallas', s.failures, s.failures > 0], ['Tiempo medio entre fallas', s.mtbfDays === null ? '—' : `${s.mtbfDays} d`], ['Tiempo medio de reparación', s.mttrHours === null ? '—' : `${s.mttrHours} h`], ['Disponibilidad', s.availability === null ? '—' : `${s.availability} %`], ['Horas de parada', s.downtimeHours], ['Equipos A / B / C', `${c.A} / ${c.B} / ${c.C}`], ['Sin calificar', c.none, c.none > 0]]} />
+    <h2>Equipos con fallas</h2>
+    {s.byAsset.length === 0 ? <Empty>No se registraron fallas en el período.</Empty> : <table className={styles.table}>
+      <thead><tr><th>Equipo</th><th>Criticidad</th><th>Fallas</th><th>Horas de parada</th><th>Tiempo medio entre fallas</th></tr></thead>
+      <tbody>{(s.byAsset as Obj[]).map(a => <tr key={a.assetId} data-fail={a.criticality === 'A'}><td><b>{a.code}</b><small>{a.name}</small></td><td>{a.criticality ? criticalityLabel[a.criticality as Criticality] : 'Sin calificar'}</td><td>{a.failures}</td><td>{a.downtimeHours}</td><td>{a.mtbfDays} días</td></tr>)}</tbody>
+    </table>}
+    {s.byMode.length > 0 && <div className={styles.twoCols}>
+      <section><h2>Por modo de falla</h2><table className={styles.table}><thead><tr><th>Modo</th><th>Fallas</th></tr></thead><tbody>{(s.byMode as Obj[]).map(m => <tr key={m.mode}><td>{m.label}</td><td>{m.failures}</td></tr>)}</tbody></table></section>
+      <section><h2>Por causa</h2><table className={styles.table}><thead><tr><th>Causa</th><th>Fallas</th></tr></thead><tbody>{(d.byCause as Obj[]).map(m => <tr key={m.cause}><td>{FAILURE_CAUSES[m.cause as keyof typeof FAILURE_CAUSES] ?? m.cause}</td><td>{m.failures}</td></tr>)}</tbody></table></section>
+    </div>}
+    {d.failures.length > 0 && <><h2>Detalle de las fallas ({d.failures.length})</h2><table className={styles.table}>
+      <thead><tr><th>Fecha</th><th>Equipo</th><th>Orden</th><th>Modo · causa</th><th>Parada</th><th>Afectó ensayos</th><th>Validación</th></tr></thead>
+      <tbody>{(d.failures as Obj[]).map(x => <tr key={x.id} data-fail={Boolean(x.affected_tests)}>
+        <td>{day(x.performed_at)}</td><td><b>{x.asset_code}</b><small>{x.asset_name}</small></td><td>{x.order_code}</td>
+        <td>{FAILURE_MODES[x.failure_mode as keyof typeof FAILURE_MODES] ?? x.failure_mode}<small>{FAILURE_CAUSES[x.cause as keyof typeof FAILURE_CAUSES] ?? x.cause}{x.description ? ` · ${x.description}` : ''}</small></td>
+        <td>{typeof x.downtime_hours === 'number' ? `${x.downtime_hours} h` : x.down_start ? 'Sigue parado' : '—'}</td><td>{x.affected_tests ? x.affected_detail : 'No'}</td><td>{x.validation_status === 'validated' ? 'Validada' : 'Pendiente'}</td>
+      </tr>)}</tbody>
+    </table></>}
+    {d.unratedCritical.length > 0 && <><h2>Equipos sin calificar criticidad ({d.unratedCritical.length})</h2><p className={styles.note}>{(d.unratedCritical as Obj[]).map(a => `${a.code} · ${a.name}`).join('; ')}</p></>}
+    <h2>Cómo se calcula cada número</h2>
+    <dl className={styles.formulas}>
+      {([['Fallas', 'failures'], ['Tiempo medio entre fallas', 'mtbf'], ['Tiempo medio de reparación', 'mttr'], ['Disponibilidad', 'availability']] as [string, string][]).map(([label, key]) => <div key={key}><dt>{label}</dt><dd>{formulas[key]}</dd></div>)}
+      <div><dt>Criticidad</dt><dd>{rule}</dd></div>
+    </dl>
+  </>;
+}
+
 export function ReportSheet({ query }: { query: string }) {
   const [data, setData] = useState<Obj | null>(null);
   const [error, setError] = useState('');
@@ -166,6 +197,7 @@ export function ReportSheet({ query }: { query: string }) {
     {data.type === 'schedule' && <Schedule d={data.data} f={f} />}
     {data.type === 'compliance' && <Compliance d={data.data} formulas={data.formulas} />}
     {data.type === 'calibrations' && <Calibrations d={data.data} rule={data.decisionRule} />}
+    {data.type === 'reliability' && <Reliability d={data.data} formulas={data.formulas} rule={data.criticalityRule} />}
     <footer className={styles.foot}>
       Reporte generado por Mantis-IA el {dayTime(data.generatedAt)} por {data.generatedBy} (hora de {data.timezone}). Refleja los registros del sistema en ese momento.
       La generación de este reporte quedó registrada en el historial del laboratorio con sus filtros.

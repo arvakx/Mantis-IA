@@ -15,6 +15,7 @@ generarlos (solo leen datos).
 | **Programa de mantenimiento y calibración** | Cronograma mes a mes de los próximos 3, 6 o 12 meses, con lo vencido al inicio, los planes por horas/ciclos (con lo que falta) y los planes sin fecha base. | Meses, ubicación, tipo |
 | **Cumplimiento del período** | Indicadores (los mismos de la vista Indicadores, más calibración al día), trabajos validados con «a tiempo» / «tarde», quién ejecutó y quién validó, órdenes vencidas hoy y **la fórmula de cada número**. | Período (30/90/365 días), ubicación, tipo |
 | **Calibraciones y verificaciones** | Estado metrológico de cada equipo (los problemas primero, con la evaluación del impacto si fue no conforme) y los certificados del período con proveedor, puntos, resultado y validación. | Período, ubicación, tipo |
+| **Fallas y confiabilidad** | Fallas del período con tiempo entre fallas, tiempo de reparación, disponibilidad, rankings por modo, causa y equipo, y la criticidad de cada equipo (ver `CRITICIDAD_Y_FALLAS.md`). | Período, ubicación, tipo |
 | **Hoja de vida** | La de siempre, ahora con la misma barra de papel y pie de página. Se elige el equipo en la misma vista. | Equipo |
 
 ## Formato

@@ -4,9 +4,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Indicators } from '@/lib/indicators';
 import styles from './workspace.module.css';
 
-type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog' | 'calibration', string>;
+type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog' | 'calibration' | 'failures' | 'mtbf' | 'mttr' | 'availability', string>;
+// oxlint-disable-next-line typescript/no-explicit-any
+type Reliability = Record<string, any>;
 type Calibration = { total: number; current: number; percent: number | null; overdue: number; nonConforming: number; noPlan: number; unknown: number; dueSoon: number };
-type Loaded = { indicators: Indicators; calibration: Calibration; formulas: Formulas };
+type Loaded = { indicators: Indicators; calibration: Calibration; reliability: Reliability; formulas: Formulas };
 
 const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -40,7 +42,7 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
   }, [days]);
 
   const data = loaded?.days === days ? loaded.data : null;
-  const i = data?.indicators, f = data?.formulas, c = data?.calibration;
+  const i = data?.indicators, f = data?.formulas, c = data?.calibration, r = data?.reliability;
   return <div className={styles.indicators}>
     <div className={styles.inline}>
       <label className={styles.periodPicker}><span>Período</span>
@@ -85,6 +87,19 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
           </>}
           formula={f.backlog} />
       </div>
+      {r && <>
+        <h3>Confiabilidad (fallas registradas en el período)</h3>
+        <div className={styles.indGrid}>
+          <Card label="Fallas" value={r.failures} tone={r.failures > 0 ? 'alert' : undefined} note={r.failures ? `${r.downtimeHours} h de parada registradas` : 'No se registraron fallas.'} formula={f.failures} />
+          <Card label="Tiempo medio entre fallas" value={r.mtbfDays === null ? '—' : `${r.mtbfDays} días`} note={`Sobre ${r.assets} ${plural(r.assets, 'equipo activo', 'equipos activos')}.`} formula={f.mtbf} />
+          <Card label="Tiempo medio de reparación" value={r.mttrHours === null ? '—' : `${r.mttrHours} h`} note={r.timedFailures ? `${r.timedFailures} ${plural(r.timedFailures, 'falla', 'fallas')} con parada registrada.` : 'Ninguna falla tiene parada registrada.'} formula={f.mttr} />
+          <Card label="Disponibilidad" value={r.availability === null ? '—' : `${r.availability} %`} note="Solo cuenta paradas por falla registradas." formula={f.availability} />
+        </div>
+        {r.failures > 0 && <div className={styles.reliability}>
+          <article className={styles.indicator}><span>Modos de falla más frecuentes</span><ul className={styles.ranking}>{(r.byMode as Reliability[]).slice(0, 5).map(m => <li key={m.mode}><span>{m.label}</span><b>{m.failures}</b></li>)}</ul></article>
+          <article className={styles.indicator}><span>Equipos con más fallas</span><ul className={styles.ranking}>{(r.byAsset as Reliability[]).slice(0, 5).map(a => <li key={a.assetId}><span>{a.code} · {a.name}</span><b>{a.failures}</b></li>)}</ul></article>
+        </div>}
+      </>}
     </>}
   </div>;
 }

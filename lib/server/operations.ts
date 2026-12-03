@@ -12,6 +12,7 @@ import { issueResetToken } from '@/lib/auth/recovery';
 import { canIssueReset } from '@/lib/auth/reset-rules';
 import { assignmentMessage, digestMessage, mailConfig, sendEmail, type DigestItem } from '@/lib/notifications';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
+import { CRITICALITY_RULE, RELIABILITY_FORMULAS, ReliabilityError, criticalityClass, orderPriority, readFailure, readScores, reliability } from '@/lib/reliability';
 import { readReportFilters, projectSchedule, REPORT_INFO, type ReportFilters, type SchedulePlan } from '@/lib/reports';
 import { CALIBRATION_FORMULA, CalibrationError, DECISION_RULE, PLAN_KINDS, calibrationStatus, decideResult, isCalibrationCurrent, isCalibrationKind, planKindLabel, sanitizePoints, statusLabel, type CalibrationResult, type CalibrationStatus, type PlanKind } from '@/lib/calibration';
 
@@ -52,7 +53,12 @@ function audit(w: Scope, entity: string, id: string, action: string, payload: un
 async function assetIn(w: Scope, id: string) { const a = await first('SELECT * FROM assets WHERE id=? AND laboratory_id=?', [id, w.laboratoryId]); assert(a, 'Equipo no encontrado.', 404); return a; }
 const assetSelect = `SELECT a.*,m.id AS meter_id,m.type AS meter_type,m.unit,m.current_value,m.last_reading_at FROM assets a LEFT JOIN meters m ON m.asset_id=a.id`;
 const planSelect = `SELECT p.*,a.code AS asset_code,a.name AS asset_name,a.location,m.current_value,m.unit,m.last_reading_at,(SELECT v.checklist FROM plan_versions v WHERE v.plan_id=p.id AND v.version=p.current_version) AS checklist FROM preventive_plans p JOIN assets a ON a.id=p.asset_id LEFT JOIN meters m ON m.asset_id=a.id`;
-const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status,e.checklist_results,e.technician_user_id AS executor_user_id,p.kind AS plan_kind,c.provider AS cal_provider,c.provider_accreditation AS cal_accreditation,c.certificate_number AS cal_certificate,c.certificate_date AS cal_certificate_date,c.points AS cal_points,c.result AS cal_result,c.adjusted AS cal_adjusted,c.impact_assessment AS cal_impact FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id LEFT JOIN calibration_records c ON c.work_order_id=o.id`;
+const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.location,a.availability,a.criticality,f.failure_mode AS fail_mode,f.cause AS fail_cause,f.description AS fail_description,f.down_start AS fail_start,f.down_end AS fail_end,f.downtime_hours AS fail_hours,f.affected_tests AS fail_affected,f.affected_detail AS fail_affected_detail,u.full_name AS assigned_name,m.current_value,m.unit,p.trigger_type,e.performed_at,e.work_summary,e.observations,e.parts_used,e.source AS execution_source,e.technician_name,e.meter_value AS execution_meter,e.validation_status,e.checklist_results,e.technician_user_id AS executor_user_id,p.kind AS plan_kind,c.provider AS cal_provider,c.provider_accreditation AS cal_accreditation,c.certificate_number AS cal_certificate,c.certificate_date AS cal_certificate_date,c.points AS cal_points,c.result AS cal_result,c.adjusted AS cal_adjusted,c.impact_assessment AS cal_impact FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=a.id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id LEFT JOIN maintenance_executions e ON e.work_order_id=o.id LEFT JOIN calibration_records c ON c.work_order_id=o.id LEFT JOIN failure_records f ON f.work_order_id=o.id`;
+
+/** Fallas registradas (ejecución enviada o validada) con fecha de ejecución entre from y to. `extra` filtra equipos (alias a). */
+function failureRows(laboratoryId: string, from: string, to: string, extra = '', extraValues: unknown[] = []) {
+  return rows(`SELECT f.*,a.code AS asset_code,a.name AS asset_name,a.criticality,o.code AS order_code,o.type AS order_type,e.performed_at,e.validation_status,e.technician_name FROM failure_records f JOIN work_orders o ON o.id=f.work_order_id JOIN assets a ON a.id=f.asset_id JOIN maintenance_executions e ON e.work_order_id=f.work_order_id WHERE f.laboratory_id=? AND e.validation_status IN ('pending','validated') AND substr(e.performed_at,1,10)>=? AND substr(e.performed_at,1,10)<=? ${extra} ORDER BY e.performed_at DESC LIMIT 5000`, [laboratoryId, from, to, ...extraValues]);
+}
 
 /**
  * Estado metrológico por equipo. Con `assetIds` mira solo esos equipos (máximo 50; activos o no);
@@ -103,7 +109,7 @@ export async function GET(request: Request) {
       const data = await buildReport(w, filters);
       // Cada reporte generado queda registrado: quién, cuándo y con qué filtros.
       await audit(w, 'laboratory', w.laboratoryId, 'report.generated', { type: filters.type, title: REPORT_INFO[filters.type].title, filters }).run();
-      return Response.json({ type: filters.type, title: REPORT_INFO[filters.type].title, filters, data, laboratory: w.laboratoryName, organization: w.organizationName, generatedBy: user.fullName, generatedAt: now(), timezone: w.timezone, formulas: { ...FORMULAS, calibration: CALIBRATION_FORMULA }, decisionRule: DECISION_RULE }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json({ type: filters.type, title: REPORT_INFO[filters.type].title, filters, data, laboratory: w.laboratoryName, organization: w.organizationName, generatedBy: user.fullName, generatedAt: now(), timezone: w.timezone, formulas: { ...FORMULAS, calibration: CALIBRATION_FORMULA, ...RELIABILITY_FORMULAS }, criticalityRule: CRITICALITY_RULE, decisionRule: DECISION_RULE }, { headers: { 'Cache-Control': 'no-store' } });
     }
     assert(['work', 'assets', 'plans', 'history'].includes(view), 'Vista no válida.', 400);
     const oneOrder = text(url.searchParams.get('order'), 80);
@@ -117,7 +123,7 @@ export async function GET(request: Request) {
       // Hoja de vida del equipo: todo lo registrado, listo para imprimir o para una auditoría.
       const equipment = await first(`${assetSelect} WHERE a.id=? AND a.laboratory_id=?`, [sheetOf, w.laboratoryId]);
       assert(equipment, 'Equipo no encontrado.', 404);
-      const [plans, orders, evidence, events, readings, calibrations, calibration] = await Promise.all([
+      const [plans, orders, evidence, events, readings, calibrations, calibration, failures] = await Promise.all([
         rows('SELECT p.id,p.title,p.kind,p.trigger_type,p.interval_days,p.interval_usage,p.schedule_basis,p.next_due_at,p.next_due_usage,p.last_completed_at,p.last_completed_usage,p.current_version,p.active,p.source FROM preventive_plans p WHERE p.asset_id=? ORDER BY p.active DESC,p.title', [sheetOf]),
         rows("SELECT o.id,o.code,o.type,(SELECT kind FROM preventive_plans WHERE id=o.preventive_plan_id) AS plan_kind,o.task,o.status,o.created_at,o.due_at,o.plan_version,o.checklist,o.block_reason,e.performed_at,e.technician_name,e.work_summary,e.parts_used,e.observations,e.meter_value,e.validation_status,e.validated_at,e.checklist_results,vu.full_name AS validated_by FROM work_orders o LEFT JOIN maintenance_executions e ON e.work_order_id=o.id LEFT JOIN users vu ON vu.id=e.validated_by_user_id WHERE o.asset_id=? AND o.laboratory_id=? AND o.status<>'cancelled' ORDER BY COALESCE(e.performed_at,o.created_at) DESC LIMIT 300", [sheetOf, w.laboratoryId]),
         rows('SELECT work_order_id,file_name,size_bytes,checksum FROM evidence WHERE asset_id=? ORDER BY created_at LIMIT 1500', [sheetOf]),
@@ -125,8 +131,9 @@ export async function GET(request: Request) {
         rows('SELECT r.value,r.recorded_at,r.note FROM meter_readings r JOIN meters m ON m.id=r.meter_id WHERE m.asset_id=? ORDER BY r.recorded_at DESC LIMIT 20', [sheetOf]),
         rows("SELECT c.*,o.code AS order_code,e.performed_at,e.technician_name,e.validation_status,vu.full_name AS validated_by,e.validated_at FROM calibration_records c JOIN work_orders o ON o.id=c.work_order_id JOIN maintenance_executions e ON e.work_order_id=c.work_order_id LEFT JOIN users vu ON vu.id=e.validated_by_user_id WHERE c.asset_id=? AND c.laboratory_id=? AND e.validation_status<>'rejected' ORDER BY COALESCE(c.certificate_date,substr(e.performed_at,1,10)) DESC LIMIT 100", [sheetOf, w.laboratoryId]),
         calibrationInfo(w.laboratoryId, w.timezone, [sheetOf]).then(m => m.get(sheetOf) ?? null),
+        failureRows(w.laboratoryId, '2000-01-01', '9999-12-31', 'AND f.asset_id=?', [sheetOf]),
       ]);
-      return Response.json({ equipment, plans, orders, evidence, events, readings, calibrations, calibration, decisionRule: DECISION_RULE, laboratory: w.laboratoryName, organization: w.organizationName, generatedBy: user.fullName, generatedAt: now() }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json({ equipment, plans, orders, evidence, events, readings, calibrations, calibration, failures, criticalityRule: CRITICALITY_RULE, decisionRule: DECISION_RULE, laboratory: w.laboratoryName, organization: w.organizationName, generatedBy: user.fullName, generatedAt: now() }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const today = dayInZone(new Date(), w.timezone);
     if (url.searchParams.get('indicators') === '1') {
@@ -147,7 +154,9 @@ export async function GET(request: Request) {
       const count = (s: CalibrationStatus) => metro.filter(c => c.status === s).length;
       const upToDate = metro.filter(c => isCalibrationCurrent(c.status)).length;
       const calibration = { total: metro.length, current: upToDate, percent: metro.length ? Math.round((upToDate / metro.length) * 1000) / 10 : null, overdue: count('overdue'), nonConforming: count('non_conforming'), noPlan: count('no_plan'), unknown: count('unknown'), dueSoon: count('due_soon') };
-      return Response.json({ indicators, calibration, formulas: { ...FORMULAS, calibration: CALIBRATION_FORMULA } }, { headers: { 'Cache-Control': 'no-store' } });
+      const activeAssets = Number((await first("SELECT COUNT(*) AS n FROM assets WHERE laboratory_id=? AND status='active'", [w.laboratoryId]))?.n ?? 0);
+      const reliabilityData = reliability(await failureRows(w.laboratoryId, from, today) as never, days, activeAssets);
+      return Response.json({ indicators, calibration, reliability: reliabilityData, formulas: { ...FORMULAS, calibration: CALIBRATION_FORMULA, ...RELIABILITY_FORMULAS } }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (url.searchParams.get('notifications') === '1') {
       manager(w);
@@ -209,7 +218,9 @@ export async function GET(request: Request) {
       const plans = await rows(`${planSelect} WHERE p.asset_id=? AND p.active=1 ORDER BY p.title LIMIT 100`, [assetId]);
       const events = await rows('SELECT action,occurred_at,payload FROM audit_events WHERE organization_id=? AND entity_id=? ORDER BY occurred_at DESC LIMIT 20', [w.organizationId, assetId]);
       const calibration = (await calibrationInfo(w.laboratoryId, w.timezone, [assetId])).get(assetId) ?? null;
-      detail = { equipment: equipment ? { ...equipment, calibration } : equipment, plans: plans.map(p => ({ ...p, assessment: planAssessment(p as OperationalPlan, dayInZone(new Date(), w.timezone)) })), events };
+      const yearAgo = periodStart(dayInZone(new Date(), w.timezone), 365);
+      const assetReliability = reliability(await failureRows(w.laboratoryId, yearAgo, dayInZone(new Date(), w.timezone), 'AND f.asset_id=?', [assetId]) as never, 365, 1);
+      detail = { equipment: equipment ? { ...equipment, calibration, reliability: assetReliability } : equipment, plans: plans.map(p => ({ ...p, assessment: planAssessment(p as OperationalPlan, dayInZone(new Date(), w.timezone)) })), events };
     }
     const mine = await first('SELECT notify_email FROM memberships WHERE user_id=? AND laboratory_id=?', [w.userId, w.laboratoryId]);
     return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail, notifyEmail: Boolean(mine?.notify_email) }, { headers: { 'Cache-Control': 'no-store' } });
@@ -245,7 +256,7 @@ async function buildReport(w: Scope, f: ReportFilters) {
     const assets = items.map(a => {
       const own = plans.filter(p => p.asset_id === a.id && p.kind === 'maintenance');
       const nextMaintenance = own.map(p => p.next_due_at as string | null).filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-      return { id: a.id, code: a.code, name: a.name, type: a.type, location: a.location, manufacturer: a.manufacturer, model: a.model, serial: a.serial_number, status: a.status, availability: a.availability, maintenancePlans: own.length, nextMaintenance, calibration: metro.get(a.id) ?? null, lastValidated: lastBy.get(a.id) ?? null };
+      return { id: a.id, code: a.code, name: a.name, criticality: a.criticality, type: a.type, location: a.location, manufacturer: a.manufacturer, model: a.model, serial: a.serial_number, status: a.status, availability: a.availability, maintenancePlans: own.length, nextMaintenance, calibration: metro.get(a.id) ?? null, lastValidated: lastBy.get(a.id) ?? null };
     });
     const underControl = assets.filter(a => a.calibration && a.calibration.status !== 'none');
     return { assets, summary: { total: assets.length, active: assets.filter(a => a.status === 'active').length, outOfService: assets.filter(a => a.availability === 'out_of_service').length, withoutMaintenancePlan: assets.filter(a => a.status === 'active' && a.maintenancePlans === 0).length, underControl: underControl.length, calibrationCurrent: underControl.filter(a => isCalibrationCurrent(a.calibration!.status)).length } };
@@ -277,6 +288,24 @@ async function buildReport(w: Scope, f: ReportFilters) {
       calibration: { total: metroIn.length, current: upToDate, percent: metroIn.length ? Math.round((upToDate / metroIn.length) * 1000) / 10 : null },
       validated: validated.map(o => ({ ...o, onTime: hasDeadline(o as never) ? isOnTime(o as never) : null })),
       overdue: overdueRows.filter(o => isOverdueOrder(o as never, today)),
+    };
+  }
+
+  if (f.type === 'reliability') {
+    const extra = `${f.location ? 'AND a.location=?' : ''} ${f.assetType ? 'AND a.type=?' : ''}`;
+    const extraValues = [...(f.location ? [f.location] : []), ...(f.assetType ? [f.assetType] : [])];
+    const [failures, scopeAssets] = await Promise.all([
+      failureRows(lab, f.from, f.to, extra, extraValues),
+      rows(`SELECT a.id,a.code,a.name,a.location,a.criticality FROM assets a WHERE ${af} ORDER BY a.code`, av),
+    ]);
+    const summary = reliability(failures as never, f.days, scopeAssets.length);
+    const crit = new Map(scopeAssets.map(a => [a.id as string, a.criticality as string | null]));
+    const byCause = [...failures.reduce((m, x) => m.set(x.cause, (m.get(x.cause) ?? 0) + 1), new Map<string, number>()).entries()].sort((x, y) => y[1] - x[1]).map(([cause, n]) => ({ cause, failures: n }));
+    return {
+      summary: { ...summary, byAsset: summary.byAsset.map(x => ({ ...x, criticality: crit.get(x.assetId) ?? null })) },
+      byCause, failures,
+      criticality: { A: scopeAssets.filter(a => a.criticality === 'A').length, B: scopeAssets.filter(a => a.criticality === 'B').length, C: scopeAssets.filter(a => a.criticality === 'C').length, none: scopeAssets.filter(a => !a.criticality).length },
+      unratedCritical: scopeAssets.filter(a => !a.criticality).map(a => ({ code: a.code, name: a.name, location: a.location })),
     };
   }
 
@@ -361,6 +390,16 @@ export async function POST(request: Request) {
         audit(w,'asset',a.id,'asset.availability',{from:a.availability,to:p.availability,note},'WHERE changes()=1'),
       ]); assert(result[0].meta.changes,'El equipo cambió. Actualiza antes de guardar.',409);
       return Response.json({ok:true});
+    }
+    if (p.action === 'set_criticality') {
+      manager(w); const a=await assetIn(w,text(p.assetId));
+      let scores; try { scores=readScores(p.scores); } catch(e) { if(e instanceof ReliabilityError) throw new Problem(e.message); throw e; }
+      const note=required(p.note,'la justificación de la calificación',1000), cls=criticalityClass(scores);
+      const result=await db().batch([
+        stmt('UPDATE assets SET criticality=?,criticality_scores=?,criticality_note=?,criticality_at=?,version=version+1,updated_at=? WHERE id=? AND version=?',[cls,JSON.stringify(scores),note,ts,ts,a.id,Number(p.version)]),
+        audit(w,'asset',a.id,'asset.criticality',{from:a.criticality??null,to:cls,scores,note},'WHERE changes()=1'),
+      ]); assert(result[0].meta.changes,'El equipo cambió. Actualiza antes de guardar.',409);
+      return Response.json({ok:true,criticality:cls});
     }
     if (p.action === 'update_asset') {
       manager(w); const a=await assetIn(w,text(p.assetId));
@@ -517,7 +556,7 @@ export async function POST(request: Request) {
       } else { a=await assetIn(w,text(p.assetId)); assert(a.status==='active','Este equipo está desactivado. Reactívalo para reportar hallazgos.',409); }
       const id=crypto.randomUUID(), code=`OT-${id.slice(0,8).toUpperCase()}`;
       const result=await db().batch([
-        stmt(`INSERT INTO work_orders (id,organization_id,laboratory_id,asset_id,preventive_plan_id,code,type,status,priority,task,procedure,due_at,due_meter_value,requested_by_user_id,created_at,updated_at,plan_version,checklist) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM work_orders WHERE preventive_plan_id=? AND status NOT IN ('validated','cancelled'))`,[id,w.organizationId,w.laboratoryId,a.id,plan?.id??null,code,plan?'preventive':'incident','open',['critical','high'].includes(p.priority)?p.priority:'medium',plan?.title??required(p.task,'el hallazgo',1000),plan?.procedure??'',plan?.next_due_at??null,plan?.next_due_usage??null,w.userId,ts,ts,plan?.current_version??null,planChecklist,plan?.id??null]),
+        stmt(`INSERT INTO work_orders (id,organization_id,laboratory_id,asset_id,preventive_plan_id,code,type,status,priority,task,procedure,due_at,due_meter_value,requested_by_user_id,created_at,updated_at,plan_version,checklist) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM work_orders WHERE preventive_plan_id=? AND status NOT IN ('validated','cancelled'))`,[id,w.organizationId,w.laboratoryId,a.id,plan?.id??null,code,plan?'preventive':'incident','open',orderPriority(p.priority,a.criticality),plan?.title??required(p.task,'el hallazgo',1000),plan?.procedure??'',plan?.next_due_at??null,plan?.next_due_usage??null,w.userId,ts,ts,plan?.current_version??null,planChecklist,plan?.id??null]),
         audit(w,'work_order',id,'order.created',{code,asset:a.code,planVersion:plan?.current_version??null},'WHERE changes()=1'),
       ]); assert(result[0].meta.changes,'Este plan ya tiene una orden pendiente.',409); return Response.json({ok:true});
     }
@@ -642,6 +681,9 @@ async function mutateOrder(w:Scope,p:Row,origin:string) {
   }
   const ts=now(), eventId=crypto.randomUUID(); const guarded=`EXISTS (SELECT 1 FROM audit_events WHERE id='${eventId}')`;
   const checklistResults=op==='complete'?normalizeResults(parseChecklist(o.checklist),p.checklistResults):[];
+  // Falla: obligatoria al cerrar un hallazgo; en un preventivo solo si se marcó «Se encontró una falla».
+  let failure:ReturnType<typeof readFailure>|null=null;
+  if(op==='complete'&&(o.type==='incident'||checked(p.failureFound))) { try { failure=readFailure(p); } catch(e) { if(e instanceof ReliabilityError) throw new Problem(e.message); throw e; } }
   // Calibración o verificación: todo se valida antes de escribir nada.
   let calibration:ReturnType<typeof readCalibration>|null=null;
   if(op==='complete'&&o.preventive_plan_id) {
@@ -651,7 +693,7 @@ async function mutateOrder(w:Scope,p:Row,origin:string) {
   const previousExecution=['complete','return'].includes(op)?await first('SELECT performed_at,meter_value,technician_name,work_summary,parts_used,observations,validation_status FROM maintenance_executions WHERE work_order_id=?',[o.id]):null;
   const changes:D1PreparedStatement[]=[
     stmt('UPDATE work_orders SET status=?,assigned_user_id=?,block_reason=?,version=version+1,updated_at=? WHERE id=? AND laboratory_id=? AND version=? AND status=?',[target,assignee,reason,ts,o.id,w.laboratoryId,p.version,o.status]),
-    stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(selfValidation?{selfValidation}:{}),...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue),checklistResults}}:{}),...(calibration?{calibration:{kind:calibration.kind,result:calibration.result,certificate:calibration.certificate,provider:calibration.provider,points:calibration.points.length}}:{})})]),
+    stmt('INSERT INTO audit_events (id,organization_id,actor_user_id,entity_type,entity_id,action,occurred_at,payload) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',[eventId,w.organizationId,w.userId,'work_order',o.id,`order.${op}`,ts,JSON.stringify({from:o.status,to:target,reason,assignedUserId:assignee,previousExecution,...(selfValidation?{selfValidation}:{}),...(op==='complete'?{submission:{performedDay:text(p.performedDay),workSummary:text(p.workSummary,4000),technicianName:text(p.technicianName),partsUsed:text(p.partsUsed,1000),observations:text(p.observations,2000),meterValue:optionalNumber(p.meterValue),checklistResults}}:{}),...(failure?{failure:{mode:failure.mode,cause:failure.cause,downtimeHours:failure.downtimeHours}}:{}),...(calibration?{calibration:{kind:calibration.kind,result:calibration.result,certificate:calibration.certificate,provider:calibration.provider,points:calibration.points.length}}:{})})]),
   ];
   let noticeId:string|null=null;
   if(op==='assign'&&assigneeInfo&&assigneeInfo.notify_email&&assignee!==w.userId) {
@@ -672,6 +714,9 @@ async function mutateOrder(w:Scope,p:Row,origin:string) {
     const problems=checklistProblems(parseChecklist(o.checklist),checklistResults); assert(!problems.length,problems.join(' '));
     const evidenceCount=await first('SELECT COUNT(*) AS n FROM evidence WHERE work_order_id=? AND object_key IS NOT NULL',[o.id]);
     assert(Number(evidenceCount?.n)>0,'Adjunta una fotografía o informe antes de enviar a revisión.');
+    if(failure) changes.push(stmt(`INSERT INTO failure_records (id,organization_id,laboratory_id,asset_id,work_order_id,failure_mode,cause,description,down_start,down_end,downtime_hours,affected_tests,affected_detail,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guarded} ON CONFLICT(work_order_id) DO UPDATE SET failure_mode=excluded.failure_mode,cause=excluded.cause,description=excluded.description,down_start=excluded.down_start,down_end=excluded.down_end,downtime_hours=excluded.downtime_hours,affected_tests=excluded.affected_tests,affected_detail=excluded.affected_detail,updated_at=excluded.updated_at`,[crypto.randomUUID(),w.organizationId,w.laboratoryId,o.asset_id,o.id,failure.mode,failure.cause,failure.description,failure.downStart,failure.downEnd,failure.downtimeHours,failure.affectedTests?1:0,failure.affectedDetail,ts,ts]));
+    // Si se corrige un preventivo y ya no se marca la falla, se quita la que se había registrado.
+    else changes.push(stmt(`DELETE FROM failure_records WHERE work_order_id=? AND ${guarded}`,[o.id]));
     if(calibration) {
       const c=calibration;
       if(c.kind==='calibration') { const pdf=await first("SELECT COUNT(*) AS n FROM evidence WHERE work_order_id=? AND object_key IS NOT NULL AND media_type='application/pdf'",[o.id]); assert(Number(pdf?.n)>0,'Adjunta el certificado de calibración en PDF antes de enviar a revisión.'); }

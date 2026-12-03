@@ -47,6 +47,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'plan.deactivated': return withReason(`Plan «${str(d.title)}» desactivado`, str(d.reason)) + '.';
     case 'plan.reactivated': return `Plan «${str(d.title)}» reactivado.`;
     case 'order.created': return `Orden ${str(d.code)} creada${d.planVersion ? ` con la versión ${str(d.planVersion)} del plan` : ''}.`;
+    case 'asset.criticality': return `Criticidad ${str(d.from) ? `cambiada de ${str(d.from)} a ${str(d.to)}` : `calificada: ${str(d.to)}`}${str(d.note) ? `. Justificación: ${str(d.note)}` : ''}.`;
     case 'report.generated': return `Reporte generado: ${str(d.title) || str(d.type)}.`;
     case 'evidence.added': return `Archivo adjuntado: ${str(d.name)}.`;
     case 'order.assign': return 'Orden asignada.';
@@ -54,7 +55,8 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'order.block': return withReason('Orden bloqueada', str(d.reason)) + '.';
     case 'order.complete': {
       const c = parse(d.calibration);
-      if (!str(c.result)) return 'Ejecución enviada a revisión.';
+      const fl = parse(d.failure);
+      if (!str(c.result)) return str(fl.mode) ? `Ejecución enviada a revisión con una falla registrada${typeof fl.downtimeHours === 'number' ? ` (${fl.downtimeHours} h parado)` : ''}.` : 'Ejecución enviada a revisión.';
       const what = str(c.kind) === 'verification' ? 'Verificación' : 'Calibración';
       return `${what} enviada a revisión: ${resultText[str(c.result)] ?? str(c.result)}${str(c.certificate) ? ` (certificado ${str(c.certificate)})` : ''}.`;
     }

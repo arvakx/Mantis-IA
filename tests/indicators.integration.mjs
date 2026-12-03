@@ -46,7 +46,7 @@ const orderFor = async title => { await api(owner, { action: 'create_order', pla
 const read = async id => (await api(owner, null, `${WS}?order=${id}`)).order;
 const act = async (id, who, operation, extra = {}) => { const o = await read(id); await api(who, { action: 'order_action', operation, orderId: id, version: o.version, ...extra }, WS); };
 const evidence = async (id, who) => { const f = new FormData(); f.set('orderId', id); f.set('file', new Blob([png], { type: 'image/png' }), 'e.png'); const r = await fetch(`${base}/api/product/evidence`, { method: 'POST', headers: { cookie: who.cookie, origin: base }, body: f }); assert.equal(r.status, 200, await r.text()); };
-const executeAndSend = async (id, performedDay) => { await act(id, owner, 'assign', { assignedUserId: techId }); await act(id, tech, 'start'); await evidence(id, tech); await act(id, tech, 'complete', { performedDay, technicianName: 'Técnico', workSummary: 'Hecho.' }); };
+const executeAndSend = async (id, performedDay) => { await act(id, owner, 'assign', { assignedUserId: techId }); await act(id, tech, 'start'); await evidence(id, tech); await act(id, tech, 'complete', { performedDay, technicianName: 'Técnico', workSummary: 'Hecho.', failMode: 'leak', failCause: 'component' }); }; // la falla solo se usa en los hallazgos
 
 const past = dayOffset(-60), future = dayOffset(0); // lastCompleted: hace 60 días => con 30 días vence hace 30; hoy + 365 vence en un año
 // A: vencida por fecha (queda pendiente)

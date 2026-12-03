@@ -88,6 +88,19 @@ await api(laura, { action: 'create_order', planId: planOf('CEN-01', 'Inspección
 o = await order('Inspección de rotor'); await api(laura, { action: 'order_action', operation: 'assign', orderId: o.id, version: o.version, assignedUserId: carlosId });
 await api(carlos, { action: 'report_incident', assetId: ids['CAM-01'], task: 'La alarma de flujo suena de forma intermitente al encender la cabina.', priority: 'high' });
 
+// Criticidad de cada equipo y una falla de ejemplo en el compresor.
+const ratings = { 'BAL-01': [[3, 1, 3], 'Ensayos acreditados de humedad; no hay otra balanza analítica.'], 'BAL-02': [[2, 1, 2], 'Ensayos de rutina; la BAL-01 puede reemplazarla.'], 'HOR-01': [[3, 2, 2], 'Secado de muestras para humedad; reparación de varios días.'], 'CEN-01': [[2, 2, 2], 'Separación de muestras; rotor con riesgo moderado.'], 'PH-01': [[2, 1, 1], 'Hay pH-metro portátil de respaldo.'], 'CAM-01': [[2, 3, 2], 'Protege al operador frente a muestras biológicas.'], 'COMP-01': [[1, 1, 2], 'Aire de servicio; no interviene en resultados.'] };
+for (const [code, [[quality, safety, operation], note]] of Object.entries(ratings)) {
+  const eq = (await api(laura, null, `${WS}?view=assets&asset=${ids[code]}`)).detail.equipment;
+  await api(laura, { action: 'set_criticality', assetId: ids[code], version: eq.version, scores: { quality, safety, operation }, note });
+}
+await api(carlos, { action: 'report_incident', assetId: ids['COMP-01'], task: 'El compresor se apaga por temperatura alta.', priority: 'medium' });
+o = await order('COMP-01'); await api(laura, { action: 'order_action', operation: 'assign', orderId: o.id, version: o.version, assignedUserId: carlosId });
+o = await order('COMP-01'); await api(carlos, { action: 'order_action', operation: 'start', orderId: o.id, version: o.version });
+await attach(carlos, o.id, png, 'image/png', 'ventilador.png');
+o = await order('COMP-01');
+await api(carlos, { action: 'order_action', operation: 'complete', orderId: o.id, version: o.version, performedDay: d(-1), technicianName: carlos.fullName, workSummary: 'Se cambió el ventilador del enfriador; prueba de 2 h sin apagados.', failMode: 'overheat', failCause: 'component', failDescription: 'Ventilador del enfriador bloqueado.', failStart: `${d(-2)}T09:00`, failEnd: `${d(-1)}T15:30` });
+
 const out = path.resolve(import.meta.dirname, '..', '..', 'outputs', 'demo-local'); fs.mkdirSync(out, { recursive: true });
 const file = path.join(out, 'ACCESO.md');
 fs.writeFileSync(file, `# Acceso al laboratorio de demostración (solo local)

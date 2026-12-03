@@ -56,3 +56,4 @@
 .formulas div { padding: 4px 0; border-bottom: 1px dotted var(--mantis-line-strong); break-inside: avoid; }
 .formulas dt { font-weight: 700; }
 .formulas dd { margin: 2px 0 0; color: var(--mantis-ink-soft); }
+.twoCols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }

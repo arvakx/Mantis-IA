@@ -7,6 +7,7 @@ import { normalizeResults, parseChecklist } from '@/lib/plan-versioning';
 import { workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { isCalibrationKind, planKindLabel, resultLabel, pointConforms, DECISION_RULE, type PlanKind, type CalibrationResult } from '@/lib/calibration';
 import { PrintBar } from './print-bar';
+import { CRITERIA, FAILURE_CAUSES, FAILURE_MODES, criticalityLabel, type Criticality } from '@/lib/reliability';
 import styles from './life-sheet.module.css';
 
 // Datos de la API con forma variable según la vista.
@@ -75,6 +76,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
         <div><dt>Disponibilidad</dt><dd>{availabilityLabel[e.availability] ?? e.availability}{e.availability_note ? ` — ${e.availability_note}` : ''}</dd></div>
         <div><dt>Contador</dt><dd>{e.meter_id ? `${e.current_value} ${e.unit} (lectura del ${day(e.last_reading_at)})` : 'No utiliza contador'}</dd></div>
         <div><dt>Fuente de la identificación</dt><dd>{e.source || '—'}</dd></div>
+        <div><dt>Criticidad</dt><dd>{e.criticality ? <>{criticalityLabel[e.criticality as Criticality]} ({(() => { try { const sc = JSON.parse(e.criticality_scores || '{}'); return CRITERIA.map(c => `${c.label.split(' ')[0].toLowerCase()} ${sc[c.key]}`).join(', '); } catch { return ''; } })()}){e.criticality_note ? ` — ${e.criticality_note}` : ''}</> : 'Sin calificar'}</dd></div>
         <div><dt>Control metrológico</dt><dd>{data.calibration && data.calibration.status !== 'none' ? `${data.calibration.label}${data.calibration.nextDue ? ` · próxima: ${day(data.calibration.nextDue)}` : ''}` : 'No requiere calibración'}</dd></div>
       </dl>
     </section>
@@ -117,6 +119,20 @@ export function LifeSheet({ assetId }: { assetId: string }) {
           {c.impact_assessment && <p><b>Evaluación del impacto:</b> {c.impact_assessment}</p>}
         </article>;
       })}
+    </section>}
+
+    {data.failures.length > 0 && <section>
+      <h2>Fallas registradas ({data.failures.length})</h2>
+      <table className={styles.table}>
+        <thead><tr><th>Fecha</th><th>Orden</th><th>Modo de falla</th><th>Causa</th><th>Parada</th><th>Afectó ensayos</th></tr></thead>
+        <tbody>{(data.failures as Obj[]).map(f => <tr key={f.id} data-fail={Boolean(f.affected_tests)}>
+          <td>{day(f.performed_at)}</td><td>{f.order_code}{f.validation_status !== 'validated' && <small>Pendiente de validación</small>}</td>
+          <td>{FAILURE_MODES[f.failure_mode as keyof typeof FAILURE_MODES] ?? f.failure_mode}{f.description && <small>{f.description}</small>}</td>
+          <td>{FAILURE_CAUSES[f.cause as keyof typeof FAILURE_CAUSES] ?? f.cause}</td>
+          <td>{typeof f.downtime_hours === 'number' ? `${f.downtime_hours} h` : f.down_start ? 'Sigue parado' : '—'}</td>
+          <td>{f.affected_tests ? f.affected_detail : 'No'}</td>
+        </tr>)}</tbody>
+      </table>
     </section>}
 
     <section>

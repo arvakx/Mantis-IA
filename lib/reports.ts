@@ -2,7 +2,7 @@
 // Ver docs/product/REPORTES.md.
 import { periodStart, PERIODS } from './indicators';
 
-export const REPORT_TYPES = ['inventory', 'schedule', 'compliance', 'calibrations'] as const;
+export const REPORT_TYPES = ['inventory', 'schedule', 'compliance', 'calibrations', 'reliability'] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
 
 export const REPORT_INFO: Record<ReportType, { title: string; description: string }> = {
@@ -21,6 +21,10 @@ export const REPORT_INFO: Record<ReportType, { title: string; description: strin
   calibrations: {
     title: 'Calibraciones y verificaciones',
     description: 'Certificados registrados en el período con sus resultados, y equipos con la calibración vencida, sin plan o no conforme.',
+  },
+  reliability: {
+    title: 'Fallas y confiabilidad',
+    description: 'Fallas del período por modo, causa y equipo, con tiempo entre fallas, tiempo de reparación, disponibilidad y criticidad.',
   },
 };
 
