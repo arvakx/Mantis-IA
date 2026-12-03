@@ -210,6 +210,8 @@
 .stepEditor { display: grid; grid-template-columns: minmax(0, 1fr) 190px; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .stepEditor > input:first-child { grid-column: 1; }
 .stepEditor .inlineCheck { display: flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 500; }
+.form > label.inlineCheck, .calBox > label.inlineCheck { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; font-weight: 600; }
+.form > label.inlineCheck input, .calBox > label.inlineCheck input { width: auto; }
 .stepButtons { display: flex; justify-content: flex-end; gap: 4px; }
 .stepButtons button { padding: 5px 7px; }
 .step { display: grid; gap: 8px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
@@ -267,6 +269,37 @@
 .loading img { width: 56px; height: 56px; object-fit: contain; }
 .pulse { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1); } }
+/* Calibraciones y verificaciones */
+.calBadge { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; }
+.calBadge small { margin: 0; }
+.calBox { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: #f7fafc; }
+.calBox h4 { margin: 6px 0 0; }
+.calBox p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.pointsTable { display: grid; gap: 6px; }
+.pointsHead, .pointRow { display: grid; grid-template-columns: minmax(90px, 1.4fr) repeat(4, minmax(64px, 1fr)) 62px 96px 34px; gap: 6px; align-items: center; }
+.pointsHead span { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pointRow input { min-width: 0; padding: 8px 9px; }
+.pointRow button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+.pointResult { font-size: 12px; font-weight: 700; }
+.pointResult[data-ok=true] { color: #05604f; }
+.pointResult[data-ok=false] { color: #a3261b; }
+.pointResult[data-ok=none] { color: var(--muted); }
+.calResult { padding: 10px 12px; border-radius: 10px; background: var(--mantis-tint); }
+.calResult[data-result=conforming] { background: #dff4ef; color: #05604f; }
+.calResult[data-result=non_conforming] { background: #fde9e7; color: #a3261b; }
+.calView { display: grid; gap: 8px; }
+.calView p { margin: 0; line-height: 1.6; }
+.calTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.calTable th, .calTable td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.calTable tr[data-ok=false] td { color: #a3261b; font-weight: 600; }
+.kindTag { display: inline-block; margin-right: 6px; padding: 2px 7px; border-radius: 6px; background: #ece8ff; color: #4b33c9; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
+
+@media (max-width: 900px) {
+  .pointsHead { display: none; }
+  .pointRow { grid-template-columns: 1fr 1fr 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .pointRow input:first-child { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 
 /* ---------- 11. Pantallas pequeñas ---------- */

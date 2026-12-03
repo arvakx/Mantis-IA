@@ -3,6 +3,20 @@
 Para: Gabo. Todo el código está en GitHub (`https://github.com/arvakx/Mantis-IA`, rama `main`). Codex es quien publica en Sites, porque
 es la única herramienta con acceso a ese alojamiento. Esta guía explica qué pedirle, qué debe comprobar y cómo verificar tú el resultado.
 
+## Actualizaciones después de la primera publicación (diciembre 2026)
+
+La primera publicación (con 0004–0006) ya está hecha. Desde entonces se agregó:
+
+| Cambio | ¿Migración? |
+|---|---|
+| Fotos de evidencia hasta 10 MB (antes el servidor cortaba en 1 MB). Cambio en `next.config.ts`. | No |
+| Tyx sin caja ni fondo en todo el software. | No |
+| **Calibraciones y verificaciones** (ver `CALIBRACIONES.md`). | **Sí: `0007_calibraciones.sql`** |
+
+Mensaje corto para Codex en cada actualización:
+
+> Hola Codex. Publica la última versión de la rama `main` de https://github.com/arvakx/Mantis-IA **en el mismo sitio de Sites** (misma dirección, sin borrar ni reiniciar la base de datos ni los archivos). Hay migraciones nuevas en `drizzle/` que todavía no están aplicadas: aplica **solo las que falten**, en orden y una sola vez (la última es `0007_calibraciones.sql`; agrega una tabla y dos columnas con valor por defecto, no modifica datos existentes; está probada con `node scripts/drill/migration-upgrade.mjs`). Antes de publicar corre `npm install`, `npm run lint`, `npm test` y `npm run build`. Después corre `node scripts/smoke-test.mjs <dirección>` y pégame la salida. Si algo falla, detente y cuéntame; no inventes que salió bien. Dime al final qué migraciones aplicaste y el número de versión publicada.
+
 ## Lo que ya está comprobado desde el lado del código
 
 - Compila para Cloudflare Workers (`npm run build`); el simulacro `wrangler deploy --dry-run` arma el servidor y reconoce la base `DB` y el almacén `BUCKET`.

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const tests = [
-  'product-api', 'plan-versions', 'duties-and-assets', 'notifications', 'indicators', 'account-recovery', 'plans-and-sheet', 'evidence-size',
+  'product-api', 'plan-versions', 'duties-and-assets', 'notifications', 'indicators', 'account-recovery', 'plans-and-sheet', 'evidence-size', 'calibration',
 ];
 const url = process.env.MANTIS_TEST_URL || 'http://localhost:5185';
 let failed = 0;

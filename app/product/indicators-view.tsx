@@ -4,8 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Indicators } from '@/lib/indicators';
 import styles from './workspace.module.css';
 
-type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog', string>;
-type Loaded = { indicators: Indicators; formulas: Formulas };
+type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog' | 'calibration', string>;
+type Calibration = { total: number; current: number; percent: number | null; overdue: number; nonConforming: number; noPlan: number; unknown: number; dueSoon: number };
+type Loaded = { indicators: Indicators; calibration: Calibration; formulas: Formulas };
 
 const day = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -22,8 +23,8 @@ function Card({ label, value, note, formula, onOpen, openLabel, tone }: {
   </article>;
 }
 
-export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory }: {
-  onOpenWork: (filters: { status?: string; overdue?: boolean }) => void; onOpenPlans: () => void; onOpenHistory: () => void;
+export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenAssets }: {
+  onOpenWork: (filters: { status?: string; overdue?: boolean }) => void; onOpenPlans: () => void; onOpenHistory: () => void; onOpenAssets?: () => void;
 }) {
   const [days, setDays] = useState(30);
   const [loaded, setLoaded] = useState<{ days: number; data: Loaded } | null>(null);
@@ -39,7 +40,7 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory }: {
   }, [days]);
 
   const data = loaded?.days === days ? loaded.data : null;
-  const i = data?.indicators, f = data?.formulas;
+  const i = data?.indicators, f = data?.formulas, c = data?.calibration;
   return <div className={styles.indicators}>
     <div className={styles.inline}>
       <label className={styles.periodPicker}><span>Período</span>
@@ -56,6 +57,14 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory }: {
         <Card label="Pendientes" value={i.pending} note="Por ejecutar o en ejecución, sin contar las Por validar." formula={f.pending} onOpen={() => onOpenWork({ status: 'pending' })} />
         <Card label="Por validar" value={i.review} note="El trabajo está hecho; falta la validación." formula={f.review} onOpen={() => onOpenWork({ status: 'completed' })} />
         <Card label="Vencidos" value={i.overdue} tone={i.overdue > 0 ? 'alert' : undefined} note={i.pending ? `${Math.round((i.overdue / i.pending) * 100)} % de los pendientes` : 'No hay pendientes'} formula={f.overdue} onOpen={() => onOpenWork({ overdue: true })} />
+        {c && <Card
+          label="Calibración al día"
+          value={c.percent === null ? '—' : `${c.percent} %`}
+          tone={c.total > 0 && c.current < c.total ? 'alert' : undefined}
+          note={c.total === 0
+            ? 'Ningún equipo está marcado como sujeto a calibración.'
+            : <>{c.current} de {c.total} {plural(c.total, 'equipo', 'equipos')} al día.{c.total > c.current && <><br />Vencidas: {c.overdue} · No conformes: {c.nonConforming} · Sin plan: {c.noPlan} · Sin fecha base: {c.unknown}</>}{c.dueSoon > 0 && <><br />Próximas a vencer: {c.dueSoon}</>}</>}
+          formula={f.calibration} onOpen={onOpenAssets} openLabel="Ver equipos" />}
         <Card label="Planes vencidos sin orden" value={i.plansWithoutOrder} tone={i.plansWithoutOrder > 0 ? 'alert' : undefined} note="Nadie está actuando sobre ellos todavía." formula={f.plansWithoutOrder} onOpen={onOpenPlans} openLabel="Ir a Planificación" />
       </div>
       <h3>En el período</h3>

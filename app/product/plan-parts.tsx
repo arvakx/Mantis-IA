@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { parseChecklist, normalizeResults, type ChecklistResult, type ChecklistStep, type StepAnswer, type StepKind } from '@/lib/plan-versioning';
+import { PLAN_KINDS, planKindLabel, type PlanKind } from '@/lib/calibration';
 import styles from './workspace.module.css';
 
 // Datos de la API con forma variable según la vista.
@@ -54,6 +55,8 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
   const [trigger, setTrigger] = useState<string>(plan?.trigger_type ?? 'calendar');
   const [steps, setSteps] = useState<ChecklistStep[]>(() => parseChecklist(plan?.checklist));
   const [reason, setReason] = useState('');
+  const [kind, setKind] = useState<PlanKind>((plan?.kind as PlanKind) ?? 'maintenance');
+  const metrology = kind !== 'maintenance';
   const send = (e: SyntheticEvent<HTMLFormElement, SubmitEvent>) => {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.currentTarget).entries());
@@ -66,7 +69,12 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
         ? `Estás editando la versión ${plan!.current_version}. Al guardar se crea la versión ${plan!.current_version + 1}; las versiones anteriores no se modifican. Las órdenes ya abiertas siguen con su versión y el vencimiento actual no se mueve: la frecuencia nueva rige desde el siguiente cierre validado.`
         : 'El responsable aprueba el procedimiento y su fuente al guardarlo.'}
     </p>
-    <Field label="Tarea" wide><input name="title" required defaultValue={plan?.title} placeholder="Inspección y limpieza del equipo" /></Field>
+    {editing
+      ? <p className={styles.wide}>Tipo de plan: <b>{planKindLabel[kind]}</b> (no cambia después de creado).</p>
+      : <Field label="Tipo de plan" wide><select name="kind" value={kind} onChange={e => setKind(e.target.value as PlanKind)}>
+        {PLAN_KINDS.map(k => <option key={k} value={k}>{planKindLabel[k]}</option>)}
+      </select><small>{kind === 'calibration' ? 'La hace un laboratorio externo y entrega un certificado. Al cerrar la orden se registran los puntos medidos y Mantis decide si es conforme.' : kind === 'verification' ? 'Comprobación interna entre calibraciones (con un patrón o material de referencia). Se registra igual que una calibración.' : 'Limpieza, inspección, cambio de piezas y demás trabajos preventivos.'}</small></Field>}
+    <Field label="Tarea" wide><input name="title" required defaultValue={plan?.title} placeholder={metrology ? (kind === 'calibration' ? 'Calibración anual de la balanza' : 'Verificación mensual con pesa patrón') : 'Inspección y limpieza del equipo'} /></Field>
     <Field label="Criterio"><select name="triggerType" value={trigger} onChange={e => setTrigger(e.target.value)}>
       <option value="calendar">Por calendario</option>
       {hasMeter && <><option value="usage">Por uso</option><option value="whichever_first">Lo que ocurra primero</option></>}
@@ -78,7 +86,7 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
     {trigger !== 'usage' && <Field label="Intervalo en días"><input name="intervalDays" type="number" min="1" step="1" required defaultValue={plan?.interval_days ?? ''} /></Field>}
     {!editing && trigger !== 'usage' && <>
       <Field label="Fecha del último servicio (si se conoce)"><input name="lastCompletedAt" type="date" max={todayBogota()} /></Field>
-      <Field label="Avisar con días de anticipación"><input name="leadDays" type="number" min="0" defaultValue="7" /></Field>
+      <Field label="Avisar con días de anticipación"><input key={kind} name="leadDays" type="number" min="0" defaultValue={kind === 'calibration' ? '30' : '7'} /></Field>
     </>}
     {trigger !== 'calendar' && <Field label={`Intervalo en ${asset.unit ?? 'unidades'}`}><input name="intervalUsage" type="number" min="1" required defaultValue={plan?.interval_usage ?? ''} /></Field>}
     {!editing && trigger !== 'calendar' && <>
@@ -87,7 +95,7 @@ export function PlanForm({ asset, plan, saving, onSubmit, onDeactivate }: {
       <Field label="Considerar lectura antigua después de días"><input name="readingMaxAgeDays" type="number" min="1" max="365" defaultValue="30" /></Field>
     </>}
     <Field label="Procedimiento aprobado / pasos y criterios de aceptación" wide><textarea name="procedure" rows={5} required defaultValue={plan?.procedure} placeholder="Describe los pasos y el resultado que debe verificarse. No incluyas instrucciones sin revisar." /></Field>
-    <Field label="Fuente y versión del procedimiento" wide><input name="source" required defaultValue={plan?.source} placeholder="Manual del fabricante, revisión y sección; o procedimiento interno aprobado" /></Field>
+    <Field label="Fuente y versión del procedimiento" wide><input name="source" required defaultValue={plan?.source} placeholder={metrology ? 'Procedimiento de calibración o verificación (código y versión), o norma aplicada' : 'Manual del fabricante, revisión y sección; o procedimiento interno aprobado'} /></Field>
     <ChecklistEditor steps={steps} onChange={setSteps} />
     {editing && <Field label="Nota del cambio: qué cambió y por qué" wide><textarea name="changeNote" rows={2} required maxLength={500} placeholder="Ej.: el fabricante pasó la limpieza de óptica de 90 a 60 días (manual rev. C)." /></Field>}
     <button className={styles.primary} disabled={saving}>{editing ? `Guardar como versión ${plan!.current_version + 1}` : 'Guardar plan aprobado'}</button>

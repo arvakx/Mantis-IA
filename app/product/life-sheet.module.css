@@ -36,3 +36,4 @@
   .order, .table tr { break-inside: avoid; }
   @page { size: A4; margin: 13mm; }
 }
+.note { margin: 0 0 10px; font-size: 11px; color: #5b6b85; }

@@ -18,6 +18,7 @@ tarjetas de «Mi trabajo» y la vista **Indicadores**, y cada número lleva su f
 | **Vencidos** | Órdenes **pendientes** con fecha límite pasada **o** con la meta de horas/ciclos alcanzada (`lectura actual ≥ meta`). Una orden Por validar nunca está vencida. Los hallazgos no tienen fecha límite: no se vencen. |
 | **Planes vencidos sin orden** | Planes activos, de equipos activos, ya vencidos y **sin orden abierta**. |
 | **Terminados a tiempo** | `a tiempo ÷ validadas con fecha o meta × 100`, sobre las órdenes **validadas** cuya **fecha de ejecución** cae en el período. A tiempo = ejecutada en la fecha límite o antes y, si hay meta de uso, con la lectura del servicio `≤ meta`. Sin órdenes con fecha o meta: «—», no 0 %. |
+| **Calibración al día** | `equipos al día ÷ equipos que requieren calibración × 100`, sobre equipos **activos** marcados «requiere calibración» o con un plan activo de calibración o verificación. Al día = todos sus planes de calibración/verificación vigentes o próximos a vencer **y** su último resultado registrado (no devuelto) no fue no conforme. Se mide **hoy**: no depende del período. Sin equipos sujetos a calibración: «—». Detalle en `CALIBRACIONES.md`. |
 | **Trabajo acumulado** | `Pendientes + Por validar` hoy. Edad = días desde que se creó la orden (promedio, máxima y tramos 0–7 / 8–30 / más de 30). **Creadas** = creadas en el período; **Cerradas** = validadas en el período; **Neto** = Creadas − Cerradas (positivo: el trabajo crece). |
 
 ### Decisiones de diseño

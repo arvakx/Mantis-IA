@@ -19,6 +19,8 @@ function parse(payload: unknown): Data {
   }
 }
 
+const kindText: Record<string, string> = { calibration: 'de calibración ', verification: 'de verificación ' };
+const resultText: Record<string, string> = { conforming: 'conforme', non_conforming: 'no conforme' };
 const str = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '');
 const withReason = (base: string, reason: string) => (reason ? `${base}: ${reason}` : base);
 
@@ -28,6 +30,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'asset.created': return d.imported === true ? 'Equipo importado desde CSV.' : 'Equipo registrado.';
     case 'asset.availability': {
       const base = `Disponibilidad cambiada de «${availabilityLabel[str(d.from)] ?? str(d.from)}» a «${availabilityLabel[str(d.to)] ?? str(d.to)}».`;
+      if (d.automatic === true) return `${base} Cambio automático por un resultado no conforme${str(d.order) ? ` (orden ${str(d.order)})` : ''}.`;
       return str(d.note) ? `${base} Motivo: ${str(d.note)}` : base;
     }
     case 'asset.updated': return `Equipo editado. Cambió: ${Array.isArray(d.fields) ? d.fields.map(str).filter(Boolean).join(', ') : 'datos'}.`;
@@ -35,7 +38,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'asset.reactivated': return 'Equipo reactivado.';
     case 'account.reset_issued': return `Se entregó un código para restablecer la contraseña de ${str(d.target) || 'una persona'}.`;
     case 'meter.reading': return `Lectura registrada: ${str(d.value)} (anterior: ${str(d.previous)}).`;
-    case 'plan.approved': return `Plan «${str(d.title)}» aprobado (versión 1).`;
+    case 'plan.approved': return `Plan ${kindText[str(d.kind)] ?? ''}«${str(d.title)}» aprobado (versión 1).`;
     case 'plan.updated': {
       const fields = Array.isArray(d.fields) ? d.fields.map(str).filter(Boolean).join(', ') : '';
       const base = `Plan «${str(d.title)}» pasó a la versión ${str(d.version)}${fields ? `. Cambió: ${fields}` : ''}.`;
@@ -48,7 +51,12 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'order.assign': return 'Orden asignada.';
     case 'order.start': return 'Trabajo iniciado o retomado.';
     case 'order.block': return withReason('Orden bloqueada', str(d.reason)) + '.';
-    case 'order.complete': return 'Ejecución enviada a revisión.';
+    case 'order.complete': {
+      const c = parse(d.calibration);
+      if (!str(c.result)) return 'Ejecución enviada a revisión.';
+      const what = str(c.kind) === 'verification' ? 'Verificación' : 'Calibración';
+      return `${what} enviada a revisión: ${resultText[str(c.result)] ?? str(c.result)}${str(c.certificate) ? ` (certificado ${str(c.certificate)})` : ''}.`;
+    }
     case 'order.validate': return str(d.selfValidation) ? `Ejecución validada por quien la ejecutó (excepción del Propietario). Motivo: ${str(d.selfValidation)}.` : 'Ejecución validada por el responsable.';
     case 'order.return': return withReason('Devuelta para corrección', str(d.reason)) + '.';
     case 'order.cancel': return withReason('Orden cancelada', str(d.reason)) + '.';

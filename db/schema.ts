@@ -162,6 +162,8 @@ export const assets = sqliteTable(
       .notNull()
       .default('draft'),
     source: text('source').notNull().default(''),
+    // El equipo necesita calibración o verificación metrológica (ISO/IEC 17025, 6.4 y 6.5).
+    requiresCalibration: integer('requires_calibration', { mode: 'boolean' }).notNull().default(false),
     ...timestamps,
   },
   table => [
@@ -214,6 +216,8 @@ export const preventivePlans = sqliteTable(
       .notNull()
       .references(() => assets.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    // Tipo de plan: mantenimiento, calibración externa o verificación intermedia. No cambia después de creado.
+    kind: text('kind', { enum: ['maintenance', 'calibration', 'verification'] }).notNull().default('maintenance'),
     procedure: text('procedure').notNull().default(''),
     scheduleBasis: text('schedule_basis').notNull().default('completion'),
     readingMaxAgeDays: integer('reading_max_age_days').notNull().default(30),
@@ -400,6 +404,42 @@ export const evidence = sqliteTable(
   table => [
     index('evidence_work_order_idx').on(table.workOrderId),
     index('evidence_asset_idx').on(table.assetId),
+  ],
+);
+
+// Resultado de una calibración o verificación: certificado, puntos medidos y decisión de conformidad.
+// Una fila por orden; si la orden se devuelve y se corrige, la fila se reemplaza (el historial queda en audit_events).
+export const calibrationRecords = sqliteTable(
+  'calibration_records',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    laboratoryId: text('laboratory_id')
+      .notNull()
+      .references(() => laboratories.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id')
+      .notNull()
+      .references(() => assets.id, { onDelete: 'cascade' }),
+    workOrderId: text('work_order_id')
+      .notNull()
+      .references(() => workOrders.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['calibration', 'verification'] }).notNull(),
+    provider: text('provider').notNull().default(''),
+    providerAccreditation: text('provider_accreditation').notNull().default(''),
+    certificateNumber: text('certificate_number').notNull().default(''),
+    certificateDate: text('certificate_date'),
+    points: text('points').notNull().default('[]'),
+    decisionRule: text('decision_rule').notNull().default(''),
+    result: text('result', { enum: ['conforming', 'non_conforming'] }).notNull(),
+    adjusted: integer('adjusted', { mode: 'boolean' }).notNull().default(false),
+    impactAssessment: text('impact_assessment').notNull().default(''),
+    ...timestamps,
+  },
+  table => [
+    uniqueIndex('calibration_records_work_order_unique').on(table.workOrderId),
+    index('calibration_records_asset_idx').on(table.assetId, table.certificateDate),
   ],
 );
 
