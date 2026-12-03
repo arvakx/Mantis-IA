@@ -7,11 +7,12 @@ import { findProductWorkspace } from '@/lib/server/product-access';
 import { canTransitionWorkOrder, workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { optionalNumber, validDay, dayInZone, planAssessment, nextFixedDate, parseAssetCsv, csvCell, type OperationalPlan } from '@/lib/product-domain';
 import { calculatePreventiveSchedule } from '@/lib/preventive-maintenance';
-import { computeIndicators, isOverdueOrder, isPending, periodStart, PERIODS, FORMULAS } from '@/lib/indicators';
+import { computeIndicators, hasDeadline, isOnTime, isOverdueOrder, isPending, periodStart, PERIODS, FORMULAS } from '@/lib/indicators';
 import { issueResetToken } from '@/lib/auth/recovery';
 import { canIssueReset } from '@/lib/auth/reset-rules';
 import { assignmentMessage, digestMessage, mailConfig, sendEmail, type DigestItem } from '@/lib/notifications';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
+import { readReportFilters, projectSchedule, REPORT_INFO, type ReportFilters, type SchedulePlan } from '@/lib/reports';
 import { CALIBRATION_FORMULA, CalibrationError, DECISION_RULE, PLAN_KINDS, calibrationStatus, decideResult, isCalibrationCurrent, isCalibrationKind, planKindLabel, sanitizePoints, statusLabel, type CalibrationResult, type CalibrationStatus, type PlanKind } from '@/lib/calibration';
 
 // Filas de D1 sin tipo fijo: el esquema vive en la base de datos.
@@ -57,10 +58,10 @@ const orderSelect = `SELECT o.*,a.code AS asset_code,a.name AS asset_name,a.loca
  * Estado metrológico por equipo. Con `assetIds` mira solo esos equipos (máximo 50; activos o no);
  * sin ellos, todos los equipos activos del laboratorio (para el indicador).
  */
-async function calibrationInfo(laboratoryId: string, timezone: string, assetIds?: string[]) {
+async function calibrationInfo(laboratoryId: string, timezone: string, assetIds?: string[], includeInactive = false) {
   const today = dayInZone(new Date(), timezone);
   const ids = assetIds?.slice(0, 50);
-  const filter = ids ? `AND a.id IN (${ids.map(() => '?').join(',') || "''"})` : "AND a.status='active'";
+  const filter = ids ? `AND a.id IN (${ids.map(() => '?').join(',') || "''"})` : includeInactive ? '' : "AND a.status='active'";
   const values = [laboratoryId, ...(ids ?? [])];
   const [assetRows, plans, results] = await Promise.all([
     rows(`SELECT a.id,a.requires_calibration FROM assets a WHERE a.laboratory_id=? ${filter}`, values),
@@ -94,6 +95,15 @@ export async function GET(request: Request) {
       const versions = await rows('SELECT v.id,v.version,v.title,v.procedure,v.checklist,v.trigger_type,v.interval_usage,v.interval_days,v.schedule_basis,v.source,v.change_note,v.created_at,u.full_name AS author FROM plan_versions v JOIN preventive_plans p ON p.id=v.plan_id JOIN assets a ON a.id=p.asset_id LEFT JOIN users u ON u.id=v.created_by_user_id WHERE v.plan_id=? AND a.laboratory_id=? ORDER BY v.version DESC', [versionsOf, w.laboratoryId]);
       assert(versions.length, 'Plan no encontrado.', 404);
       return Response.json({ versions }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (url.searchParams.get('reportOptions') === '1') return Response.json(await reportOptions(w), { headers: { 'Cache-Control': 'no-store' } });
+    if (url.searchParams.has('report')) {
+      const filters = readReportFilters(url.searchParams, dayInZone(new Date(), w.timezone));
+      assert(filters, 'Tipo de reporte no válido.', 400);
+      const data = await buildReport(w, filters);
+      // Cada reporte generado queda registrado: quién, cuándo y con qué filtros.
+      await audit(w, 'laboratory', w.laboratoryId, 'report.generated', { type: filters.type, title: REPORT_INFO[filters.type].title, filters }).run();
+      return Response.json({ type: filters.type, title: REPORT_INFO[filters.type].title, filters, data, laboratory: w.laboratoryName, organization: w.organizationName, generatedBy: user.fullName, generatedAt: now(), timezone: w.timezone, formulas: { ...FORMULAS, calibration: CALIBRATION_FORMULA }, decisionRule: DECISION_RULE }, { headers: { 'Cache-Control': 'no-store' } });
     }
     assert(['work', 'assets', 'plans', 'history'].includes(view), 'Vista no válida.', 400);
     const oneOrder = text(url.searchParams.get('order'), 80);
@@ -204,6 +214,86 @@ export async function GET(request: Request) {
     const mine = await first('SELECT notify_email FROM memberships WHERE user_id=? AND laboratory_id=?', [w.userId, w.laboratoryId]);
     return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail, notifyEmail: Boolean(mine?.notify_email) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) { return failure(e); }
+}
+
+// ---------- Reportes para auditoría ----------
+async function reportOptions(w: Scope) {
+  const [locations, types, assets, recent] = await Promise.all([
+    rows("SELECT DISTINCT location FROM assets WHERE laboratory_id=? AND location<>'' ORDER BY location LIMIT 300", [w.laboratoryId]),
+    rows("SELECT DISTINCT type FROM assets WHERE laboratory_id=? AND type<>'' ORDER BY type LIMIT 300", [w.laboratoryId]),
+    rows('SELECT id,code,name,status FROM assets WHERE laboratory_id=? ORDER BY status,code LIMIT 3000', [w.laboratoryId]),
+    rows("SELECT a.occurred_at,a.payload,u.full_name FROM audit_events a LEFT JOIN users u ON u.id=a.actor_user_id WHERE a.organization_id=? AND a.entity_id=? AND a.action='report.generated' ORDER BY a.occurred_at DESC LIMIT 10", [w.organizationId, w.laboratoryId]),
+  ]);
+  return { locations: locations.map(r => r.location), types: types.map(r => r.type), assets, recent };
+}
+
+async function buildReport(w: Scope, f: ReportFilters) {
+  const lab = w.laboratoryId;
+  const af = `a.laboratory_id=? ${f.inactive ? "AND a.status IN ('active','inactive')" : "AND a.status='active'"} ${f.location ? 'AND a.location=?' : ''} ${f.assetType ? 'AND a.type=?' : ''}`;
+  const av: unknown[] = [lab, ...(f.location ? [f.location] : []), ...(f.assetType ? [f.assetType] : [])];
+  const today = dayInZone(new Date(), w.timezone);
+  const inScope = async () => new Set((await rows(`SELECT a.id FROM assets a WHERE ${af}`, av)).map(r => r.id as string));
+
+  if (f.type === 'inventory') {
+    const [items, plans, last, metro] = await Promise.all([
+      rows(`${assetSelect} WHERE ${af} ORDER BY a.status,a.code LIMIT 3000`, av),
+      rows(`SELECT p.asset_id,p.kind,p.next_due_at FROM preventive_plans p JOIN assets a ON a.id=p.asset_id WHERE ${af} AND p.active=1`, av),
+      rows(`SELECT o.asset_id,MAX(e.performed_at) AS last FROM work_orders o JOIN maintenance_executions e ON e.work_order_id=o.id JOIN assets a ON a.id=o.asset_id WHERE ${af} AND e.validation_status='validated' GROUP BY o.asset_id`, av),
+      calibrationInfo(lab, w.timezone, undefined, f.inactive),
+    ]);
+    const lastBy = new Map(last.map(r => [r.asset_id as string, r.last as string]));
+    const assets = items.map(a => {
+      const own = plans.filter(p => p.asset_id === a.id && p.kind === 'maintenance');
+      const nextMaintenance = own.map(p => p.next_due_at as string | null).filter((d): d is string => Boolean(d)).sort()[0] ?? null;
+      return { id: a.id, code: a.code, name: a.name, type: a.type, location: a.location, manufacturer: a.manufacturer, model: a.model, serial: a.serial_number, status: a.status, availability: a.availability, maintenancePlans: own.length, nextMaintenance, calibration: metro.get(a.id) ?? null, lastValidated: lastBy.get(a.id) ?? null };
+    });
+    const underControl = assets.filter(a => a.calibration && a.calibration.status !== 'none');
+    return { assets, summary: { total: assets.length, active: assets.filter(a => a.status === 'active').length, outOfService: assets.filter(a => a.availability === 'out_of_service').length, withoutMaintenancePlan: assets.filter(a => a.status === 'active' && a.maintenancePlans === 0).length, underControl: underControl.length, calibrationCurrent: underControl.filter(a => isCalibrationCurrent(a.calibration!.status)).length } };
+  }
+
+  if (f.type === 'schedule') {
+    const plans = await rows(`${planSelect} WHERE ${af} AND p.active=1 LIMIT 5000`, av);
+    return projectSchedule(plans as unknown as SchedulePlan[], f.from, f.to);
+  }
+
+  if (f.type === 'compliance') {
+    const range = [f.from, f.to];
+    const [open, validated, created, closed, plans, overdueRows, metro, ids] = await Promise.all([
+      rows(`SELECT o.status,o.due_at,o.due_meter_value,o.created_at,o.assigned_user_id,m.current_value FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE ${af} AND o.status NOT IN ('validated','cancelled')`, av),
+      rows(`SELECT o.code,o.task,o.type,o.due_at,o.due_meter_value,a.code AS asset_code,a.name AS asset_name,e.performed_at,e.meter_value,e.technician_name,e.validated_at,vu.full_name AS validated_by,p.kind AS plan_kind FROM work_orders o JOIN assets a ON a.id=o.asset_id JOIN maintenance_executions e ON e.work_order_id=o.id LEFT JOIN users vu ON vu.id=e.validated_by_user_id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id WHERE ${af} AND o.status='validated' AND substr(e.performed_at,1,10)>=? AND substr(e.performed_at,1,10)<=? ORDER BY e.performed_at LIMIT 5000`, [...av, ...range]),
+      first(`SELECT COUNT(*) AS n FROM work_orders o JOIN assets a ON a.id=o.asset_id WHERE ${af} AND o.status<>'cancelled' AND substr(o.created_at,1,10)>=?`, [...av, f.from]),
+      first(`SELECT COUNT(*) AS n FROM work_orders o JOIN assets a ON a.id=o.asset_id JOIN maintenance_executions e ON e.work_order_id=o.id WHERE ${af} AND o.status='validated' AND substr(e.validated_at,1,10)>=?`, [...av, f.from]),
+      rows(`${planSelect} WHERE ${af} AND p.active=1 AND NOT EXISTS (SELECT 1 FROM work_orders wo WHERE wo.preventive_plan_id=p.id AND wo.status NOT IN ('validated','cancelled')) LIMIT 5000`, av),
+      rows(`SELECT o.code,o.task,o.status,o.due_at,o.due_meter_value,o.created_at,a.code AS asset_code,a.name AS asset_name,u.full_name AS assigned_name,m.current_value FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id LEFT JOIN meters m ON m.asset_id=o.asset_id WHERE ${af} AND o.status IN ('open','assigned','in_progress','blocked') ORDER BY o.due_at LIMIT 5000`, av),
+      calibrationInfo(lab, w.timezone),
+      inScope(),
+    ]);
+    const plansWithoutOrder = plans.filter(p => planAssessment(p as OperationalPlan, today).state === 'overdue').length;
+    const indicators = computeIndicators({ open: open as never, validated: validated as never, plansWithoutOrder, created: Number(created?.n ?? 0), closed: Number(closed?.n ?? 0), today, days: f.days });
+    const metroIn = [...metro.entries()].filter(([id, c]) => ids.has(id) && c.status !== 'none').map(([, c]) => c);
+    const upToDate = metroIn.filter(c => isCalibrationCurrent(c.status)).length;
+    return {
+      indicators,
+      calibration: { total: metroIn.length, current: upToDate, percent: metroIn.length ? Math.round((upToDate / metroIn.length) * 1000) / 10 : null },
+      validated: validated.map(o => ({ ...o, onTime: hasDeadline(o as never) ? isOnTime(o as never) : null })),
+      overdue: overdueRows.filter(o => isOverdueOrder(o as never, today)),
+    };
+  }
+
+  // Calibraciones y verificaciones
+  const [records, metro, ids, assets, nonConforming] = await Promise.all([
+    rows(`SELECT c.*,o.code AS order_code,a.code AS asset_code,a.name AS asset_name,e.performed_at,e.validation_status,e.technician_name,vu.full_name AS validated_by,e.validated_at FROM calibration_records c JOIN work_orders o ON o.id=c.work_order_id JOIN assets a ON a.id=c.asset_id JOIN maintenance_executions e ON e.work_order_id=c.work_order_id LEFT JOIN users vu ON vu.id=e.validated_by_user_id WHERE ${af} AND e.validation_status<>'rejected' AND COALESCE(c.certificate_date,substr(e.performed_at,1,10))>=? AND COALESCE(c.certificate_date,substr(e.performed_at,1,10))<=? ORDER BY COALESCE(c.certificate_date,substr(e.performed_at,1,10)),a.code LIMIT 3000`, [...av, f.from, f.to]),
+    calibrationInfo(lab, w.timezone),
+    inScope(),
+    rows(`SELECT a.id,a.code,a.name,a.location,a.availability FROM assets a WHERE ${af} ORDER BY a.code`, av),
+    rows(`SELECT c.asset_id,c.impact_assessment,c.certificate_number,o.code AS order_code FROM calibration_records c JOIN work_orders o ON o.id=c.work_order_id JOIN assets a ON a.id=c.asset_id JOIN maintenance_executions e ON e.work_order_id=c.work_order_id WHERE ${af} AND c.result='non_conforming' AND e.validation_status<>'rejected' ORDER BY c.updated_at`, av),
+  ]);
+  const impact = new Map(nonConforming.map(r => [r.asset_id as string, r]));
+  const severity: CalibrationStatus[] = ['non_conforming', 'overdue', 'no_plan', 'unknown', 'due_soon', 'current'];
+  const equipment = assets.filter(a => ids.has(a.id) && metro.get(a.id) && metro.get(a.id)!.status !== 'none')
+    .map(a => ({ ...a, calibration: metro.get(a.id)!, impact: metro.get(a.id)!.status === 'non_conforming' ? impact.get(a.id) ?? null : null }))
+    .sort((x, y) => severity.indexOf(x.calibration.status) - severity.indexOf(y.calibration.status) || String((x as Row).code).localeCompare(String((y as Row).code)));
+  return { records, equipment, summary: { records: records.length, conforming: records.filter(r => r.result === 'conforming').length, nonConforming: records.filter(r => r.result === 'non_conforming').length, underControl: equipment.length, current: equipment.filter(e => isCalibrationCurrent(e.calibration.status)).length } };
 }
 
 export async function POST(request: Request) {

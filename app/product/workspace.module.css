@@ -300,6 +300,23 @@
   .pointRow input:first-child { grid-column: 1 / -1; }
 }
 
+/* Reportes */
+.reports { display: grid; gap: 18px; }
+.reports > section { padding: 20px 22px; }
+.reports h3 { margin: 0 0 6px; font: 700 15px var(--font-display), sans-serif; }
+.reportPicker { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.reportPicker label { position: relative; display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 14px; cursor: pointer; background: #fff; }
+.reportPicker label[data-on] { border-color: var(--mantis-teal-strong, #0e7c6b); box-shadow: 0 0 0 2px rgb(53 222 199 / 35%); background: #f3fffc; }
+.reportPicker input { position: absolute; opacity: 0; pointer-events: none; }
+.reportPicker label:has(input:focus-visible) { outline: 2px solid var(--mantis-navy); outline-offset: 2px; }
+.reportPicker strong { font: 700 14px var(--font-display), sans-serif; }
+.reportPicker small { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.reportHint { margin: 12px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.reportLog { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.reportLog li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.reportLog span { display: inline-block; min-width: 170px; color: var(--muted); }
+.reportLog small { color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 
 /* ---------- 11. Pantallas pequeñas ---------- */

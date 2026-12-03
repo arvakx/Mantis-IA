@@ -47,6 +47,7 @@ export function describeEvent(action: string, payload: unknown): string {
     case 'plan.deactivated': return withReason(`Plan «${str(d.title)}» desactivado`, str(d.reason)) + '.';
     case 'plan.reactivated': return `Plan «${str(d.title)}» reactivado.`;
     case 'order.created': return `Orden ${str(d.code)} creada${d.planVersion ? ` con la versión ${str(d.planVersion)} del plan` : ''}.`;
+    case 'report.generated': return `Reporte generado: ${str(d.title) || str(d.type)}.`;
     case 'evidence.added': return `Archivo adjuntado: ${str(d.name)}.`;
     case 'order.assign': return 'Orden asignada.';
     case 'order.start': return 'Trabajo iniciado o retomado.';

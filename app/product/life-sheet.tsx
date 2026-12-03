@@ -6,6 +6,7 @@ import { describeEvent } from '@/lib/activity-text';
 import { normalizeResults, parseChecklist } from '@/lib/plan-versioning';
 import { workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { isCalibrationKind, planKindLabel, resultLabel, pointConforms, DECISION_RULE, type PlanKind, type CalibrationResult } from '@/lib/calibration';
+import { PrintBar } from './print-bar';
 import styles from './life-sheet.module.css';
 
 // Datos de la API con forma variable según la vista.
@@ -56,10 +57,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
   const e = data.equipment as Obj;
   const files = (id: string) => (data.evidence as Obj[]).filter(f => f.work_order_id === id);
   return <main className={styles.page}>
-    <div className={styles.bar}>
-      <button type="button" onClick={() => window.print()}>Imprimir o guardar como PDF</button>
-      <span>En el cuadro de impresión elige «Guardar como PDF». Activa «Gráficos de fondo» para conservar los colores.</span>
-    </div>
+    <PrintBar footer={[`Mantis-IA · ${data.laboratory}`, `Hoja de vida ${e.code}`, `Generada el ${dayTime(data.generatedAt)}`]} />
 
     <header className={styles.head}>
       <img src="/brand/simbolo-96.png" alt="" width={44} height={44} />

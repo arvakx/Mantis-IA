@@ -12,6 +12,7 @@ La primera publicación (con 0004–0006) ya está hecha. Desde entonces se agre
 | Fotos de evidencia hasta 10 MB (antes el servidor cortaba en 1 MB). Cambio en `next.config.ts`. | No |
 | Tyx sin caja ni fondo en todo el software. | No |
 | **Calibraciones y verificaciones** (ver `CALIBRACIONES.md`). | **Sí: `0007_calibraciones.sql`** |
+| Reportes para auditoría en PDF (ver `REPORTES.md`). | No |
 
 Mensaje corto para Codex en cada actualización:
 
