@@ -26,7 +26,7 @@ export function AuthShell({ mode, next, token }: { mode: 'login' | 'register' | 
           <ul><li><Gauge /><span><strong>Prioridades claras</strong> por uso o calendario.</span></li><li><Wrench /><span><strong>Órdenes trazables</strong> desde el plan hasta el cierre.</span></li><li><ShieldCheck /><span><strong>Datos separados</strong> por organización y laboratorio.</span></li></ul>
         </div>
         <div className={styles.tyxBlock}>
-          <Image src="/brand/tyx-sin-fondo.png" alt="Tyx, la mantis mascota de Mantis-IA" width={621} height={535} />
+          <Image src="/brand/tyx-sin-fondo.webp" alt="Tyx, la mantis mascota de Mantis-IA" width={1237} height={1065} />
           <div><strong>Tyx te acompaña</strong><span>Organiza · Registra · Comprueba</span><small>Tu asistente visual para mantener cada equipo en orden.</small></div>
         </div>
         <div className={styles.storyFoot}><CheckCircle2 /> Mantenimiento de equipos de laboratorio</div>

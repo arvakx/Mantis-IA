@@ -92,13 +92,18 @@ for (let i = 0; i < W * H; i++) {
   rgba[i * 4 + 2] = inside && !inner[i] && dist[i] >= 0 ? c[2] : inner[i] ? rgb(i)[2] : c[2];
   rgba[i * 4 + 3] = inside ? 255 : 0;
 }
-// Transparencia suave en los bordes (desenfoque mínimo del canal alfa) y ampliación ×2
-const up = await sharp(rgba, { raw: { width: W, height: H, channels: 4 } }).removeAlpha().resize(W * 2, H * 2, { kernel: 'lanczos3' }).raw().toBuffer({ resolveWithObject: true });
+// Ampliación ×4 con bordes suaves (la imagen oficial mide solo 340 × 304):
+// - color: Lanczos y un enfoque suave para recuperar contraste en los detalles;
+// - transparencia: se amplía, se desenfoca y se vuelve a «afilar» con una curva, así el borde queda liso (sin escalones)
+//   pero nítido, como un contorno dibujado. El navegador luego la reduce al tamaño de pantalla, lo que la hace verse definida.
+const S = 4;
+const up = await sharp(rgba, { raw: { width: W, height: H, channels: 4 } }).removeAlpha().resize(W * S, H * S, { kernel: 'lanczos3' }).sharpen({ sigma: 1.4, m1: 0.6, m2: 2.2 }).raw().toBuffer({ resolveWithObject: true });
 const alphaOnly = Buffer.alloc(W * H); for (let i = 0; i < W * H; i++) alphaOnly[i] = rgba[i * 4 + 3];
-const upA = await sharp(alphaOnly, { raw: { width: W, height: H, channels: 1 } }).resize(W * 2, H * 2, { kernel: 'lanczos3' }).blur(0.9).raw().toBuffer({ resolveWithObject: true });
-const N = W * 2 * H * 2, outBuf = Buffer.alloc(N * 4);
-for (let i = 0; i < N; i++) { outBuf[i * 4] = up.data[i * up.info.channels]; outBuf[i * 4 + 1] = up.data[i * up.info.channels + 1]; outBuf[i * 4 + 2] = up.data[i * up.info.channels + 2]; outBuf[i * 4 + 3] = upA.data[i * upA.info.channels]; }
-const cutout = sharp(outBuf, { raw: { width: W * 2, height: H * 2, channels: 4 } });
+const upA = await sharp(alphaOnly, { raw: { width: W, height: H, channels: 1 } }).resize(W * S, H * S, { kernel: 'cubic' }).blur(2.2).raw().toBuffer({ resolveWithObject: true });
+const N = W * S * H * S, outBuf = Buffer.alloc(N * 4);
+const curve = a => { const t = Math.min(1, Math.max(0, (a / 255 - 0.5) * 2.6 + 0.5)); return Math.round(255 * t * t * (3 - 2 * t)); };
+for (let i = 0; i < N; i++) { outBuf[i * 4] = up.data[i * up.info.channels]; outBuf[i * 4 + 1] = up.data[i * up.info.channels + 1]; outBuf[i * 4 + 2] = up.data[i * up.info.channels + 2]; outBuf[i * 4 + 3] = curve(upA.data[i * upA.info.channels]); }
+const cutout = sharp(outBuf, { raw: { width: W * S, height: H * S, channels: 4 } });
 await cutout.clone().trim({ threshold: 2 }).png({ compressionLevel: 9 }).toFile(output);
 
 // ---------- 4. Vistas de comprobación ----------
@@ -108,3 +113,6 @@ for (const [name, bg] of [['blanco', '#ffffff'], ['claro', '#f4f7fb'], ['oscuro'
   await sharp({ create: { width: w, height: h, channels: 4, background: bg } }).composite([{ input: output, left: pad, top: pad }]).png().toFile(path.join(debugDir, `vista-${name}.png`));
 }
 console.log(`Tyx sin fondo: ${meta.width} × ${meta.height} → ${path.relative(root, output)}`);
+
+// Versión liviana para la web (≈100 KB en lugar de ≈900 KB), misma imagen.
+await sharp(output).webp({ quality: 92, alphaQuality: 100, effort: 6, smartSubsample: true }).toFile(output.replace(/\.png$/, '.webp'));
