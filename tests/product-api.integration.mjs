@@ -63,8 +63,8 @@ const exportR=await fetch(`${base}/api/product/workspace?view=work&export=1`,{he
 await api(owner,null,'/api/product/workspace?view=inexistente',400);
 const single=await api(owner,null,`/api/product/workspace?order=${o.id}`);assert.equal(single.order.id,o.id);assert.equal(single.order.status,'validated');await api(outsider,null,`/api/product/workspace?order=${o.id}`,404);
 const empty=await api(outsider,null,'/api/product/workspace?view=assets');assert.equal(empty.total,0);
-const qr=await fetch(`${base}/feria`);assert.equal(qr.status,410);assert.ok(!(await qr.text()).includes('/product'));
-assert.equal((await fetch(`${base}/stand`)).status,410);
+// Los enlaces antiguos de la feria (QR impresos) redirigen al MVP vigente.
+for(const old of ['/feria','/stand']){const r=await fetch(`${base}${old}`,{redirect:'manual'});assert.equal(r.status,307);assert.equal(r.headers.get('location'),'/product');}
 console.log('PASS paginación, conteos completos, importación atómica, exportación, aislamiento y QR retirado');
 await writeFile('outputs/qa-login.json',JSON.stringify({email:owner.email,password,base}));
 console.log('PASS QA local completa; acceso de prueba guardado en outputs/qa-login.json');
