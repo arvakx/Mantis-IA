@@ -34,14 +34,16 @@
 .storyCopy li > svg { flex: none; width: 36px; height: 36px; padding: 8px; border: 1px solid var(--mantis-border); border-radius: 11px; color: var(--mantis-lime); background: var(--mantis-panel); }
 .storyCopy li strong { color: var(--mantis-text); }
 
-.tyxCard {
-  position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; width: fit-content; max-width: 100%;
-  padding: 12px 22px 12px 12px; border: 1px solid var(--mantis-border); border-radius: 22px; background: rgb(16 38 74 / 72%);
+/* Tyx libre: solo la figura, sin caja ni fondo, sobre el degradado de marca. */
+.tyxBlock { position: relative; z-index: 1; display: flex; align-items: center; gap: 22px; max-width: 100%; }
+.tyxBlock img { flex: none; width: 210px; height: auto; filter: drop-shadow(0 14px 30px rgb(112 81 255 / 45%)); }
+.tyxBlock strong { display: block; font: 700 18px var(--font-display), sans-serif; color: var(--mantis-text); }
+.tyxBlock span { display: block; margin-top: 5px; font: 600 14px var(--font-display), sans-serif; color: var(--mantis-lime); }
+.tyxBlock small { display: block; margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--mantis-muted); }
+@media (min-width: 1700px) {
+  .tyxBlock { position: absolute; right: 48px; bottom: 96px; width: 340px; flex-direction: column; gap: 14px; text-align: center; }
+  .tyxBlock img { width: 340px; }
 }
-.tyxCard img { flex: none; width: 168px; height: auto; border-radius: 14px; }
-.tyxCard strong { display: block; font: 700 17px var(--font-display), sans-serif; color: var(--mantis-text); }
-.tyxCard span { display: block; margin-top: 5px; font: 600 13px var(--font-display), sans-serif; color: var(--mantis-lime); }
-.tyxCard small { display: block; margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--mantis-muted); }
 .storyFoot { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mantis-muted); }
 .storyFoot svg { width: 17px; color: var(--mantis-teal); }
 
@@ -92,7 +94,7 @@
 
 /* ---------- Pantallas pequeñas ---------- */
 @media (max-width: 1100px) {
-  .tyxCard img { width: 130px; }
+  .tyxBlock img { width: 150px; }
   .storyPanel { padding: 32px 36px; }
 }
 @media (max-width: 900px) {

@@ -2,12 +2,13 @@
   min-height: 100vh; display: grid; place-items: center; padding: 24px; color: var(--mantis-text); font-family: var(--font-body), sans-serif;
   background: radial-gradient(circle at 80% 80%, rgb(112 81 255 / 30%), transparent 40%), radial-gradient(circle at 10% 5%, rgb(53 222 199 / 14%), transparent 35%), var(--mantis-navy);
 }
-.card { display: flex; align-items: center; gap: 36px; max-width: 880px; padding: 28px 36px 28px 28px; border: 1px solid var(--mantis-border); border-radius: 26px; background: rgb(16 38 74 / 72%); }
-.card img { flex: none; width: min(300px, 42vw); height: auto; border-radius: 16px; }
+/* Sin caja: Tyx y el texto se apoyan directamente sobre el fondo de marca. */
+.card { display: flex; align-items: center; gap: 44px; max-width: 920px; }
+.card img { flex: none; width: min(360px, 44vw); height: auto; filter: drop-shadow(0 18px 38px rgb(112 81 255 / 50%)); }
 .eyebrow { margin: 0; font: 600 11px var(--font-tech), monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--mantis-teal); }
 .card h1 { margin: 12px 0; font: 700 clamp(28px, 4vw, 42px)/1.05 var(--font-display), sans-serif; letter-spacing: -.03em; }
 .card p:not(.eyebrow) { margin: 0 0 24px; line-height: 1.7; color: var(--mantis-muted); }
 .button { display: inline-flex; min-height: 46px; align-items: center; padding: 0 20px; border-radius: 12px; background: var(--mantis-teal); color: var(--mantis-navy); font-weight: 800; text-decoration: none; }
 .button:hover { background: var(--mantis-lime); }
 .button:focus-visible { outline: 2px solid var(--mantis-lime); outline-offset: 3px; }
-@media (max-width: 720px) { .card { flex-direction: column; text-align: center; padding: 22px; } .card img { width: min(280px, 70vw); } }
+@media (max-width: 720px) { .card { flex-direction: column; text-align: center; gap: 20px; } .card img { width: min(300px, 70vw); } }

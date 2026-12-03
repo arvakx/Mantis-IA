@@ -25,8 +25,8 @@ export function AuthShell({ mode, next, token }: { mode: 'login' | 'register' | 
           <p>Mantenimiento de activos con información clara y trazable. Centraliza los equipos de tu laboratorio, anticipa vencimientos y conserva quién hizo qué, cuándo y con qué evidencia.</p>
           <ul><li><Gauge /><span><strong>Prioridades claras</strong> por uso o calendario.</span></li><li><Wrench /><span><strong>Órdenes trazables</strong> desde el plan hasta el cierre.</span></li><li><ShieldCheck /><span><strong>Datos separados</strong> por organización y laboratorio.</span></li></ul>
         </div>
-        <div className={styles.tyxCard}>
-          <Image src="/brand/tyx.png" alt="Tyx, la mantis mascota de Mantis-IA" width={340} height={304} />
+        <div className={styles.tyxBlock}>
+          <Image src="/brand/tyx-sin-fondo.png" alt="Tyx, la mantis mascota de Mantis-IA" width={621} height={535} />
           <div><strong>Tyx te acompaña</strong><span>Organiza · Registra · Comprueba</span><small>Tu asistente visual para mantener cada equipo en orden.</small></div>
         </div>
         <div className={styles.storyFoot}><CheckCircle2 /> Mantenimiento de equipos de laboratorio</div>

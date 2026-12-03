@@ -142,8 +142,9 @@
 .badge[data-tone=available], .badge[data-tone=current], .badge[data-tone=validated] { background: #dff4ef; color: #05604f; }
 .badge[data-tone=in_progress], .badge[data-tone=assigned] { background: #e3effc; color: #0a5ea8; }
 .empty { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; text-align: center; color: var(--muted); }
-.emptyArt { display: grid; place-items: center; padding: 10px 14px; border: 1px solid var(--mantis-border); border-radius: 18px; background: var(--mantis-navy); }
-.emptyArt img { display: block; width: 136px; height: auto; }
+/* Tyx solo, sin caja ni fondo, con una sombra suave para que se despegue de la tarjeta blanca */
+.emptyArt { display: grid; place-items: center; }
+.emptyArt img { display: block; width: 210px; height: auto; filter: drop-shadow(0 10px 18px rgb(7 23 46 / 30%)); }
 .empty h2 { margin: 18px 0 0; font-size: 19px; font-weight: 700; color: var(--ink); }
 .empty p { max-width: 470px; font-size: 13px; line-height: 1.8; }
 .error, .notice, .warning { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; }
@@ -254,7 +255,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px 22px; text-align: center;
   background: radial-gradient(circle at 80% 10%, rgb(112 81 255 / 30%), transparent 55%), var(--mantis-navy);
 }
-.onboardHero img { width: 100%; max-width: 260px; height: auto; }
+.onboardHero img { width: 100%; max-width: 280px; height: auto; filter: drop-shadow(0 12px 28px rgb(112 81 255 / 45%)); }
 .onboarding .onboardHero p { margin: 0; font: 600 14px var(--font-display), sans-serif; color: var(--mantis-lime); }
 .onboardBody { padding: 34px; }
 .onboarding h1 { margin: 0 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -.03em; }

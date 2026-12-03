@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <Image src="/brand/tyx.png" alt="Tyx, la mantis mascota de Mantis-IA" width={340} height={304} priority />
+        <Image src="/brand/tyx-sin-fondo.png" alt="Tyx, la mantis mascota de Mantis-IA" width={621} height={535} priority />
         <div>
           <p className={styles.eyebrow}>Error 404</p>
           <h1>No encontramos esa página.</h1>
