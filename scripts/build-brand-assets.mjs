@@ -31,7 +31,7 @@ await sharp({ create: { width: 180, height: 180, channels: 4, background: '#0717
 const W = 1200, H = 630;
 // En la imagen para compartir Tyx va solo (recortado), sin caja de fondo: ver scripts/build-tyx-cutout.mjs
 const cutoutPath = path.join(out, 'tyx-sin-fondo.png');
-const tyx = await sharp(fs.existsSync(cutoutPath) ? cutoutPath : tyxSrc).resize({ height: 420 }).png().toBuffer();
+const tyx = await sharp(fs.existsSync(cutoutPath) ? cutoutPath : tyxSrc).resize({ height: 390 }).png().toBuffer();
 const symbol = await sharp(symbolSrc).resize(120, 120).png().toBuffer();
 const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
   <defs>
@@ -48,6 +48,6 @@ const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" hei
 </svg>`);
 await sharp(bg).composite([
   { input: symbol, left: 70, top: 78 },
-  { input: tyx, left: 760, top: 110 },
+  { input: tyx, left: 722, top: 128 },
 ]).png({ compressionLevel: 9 }).toFile(path.join(out, 'og-1200x630.png'));
 console.log('Archivos de marca creados en', out);

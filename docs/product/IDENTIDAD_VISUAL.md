@@ -43,9 +43,11 @@ Siguiendo el dossier, los acentos no se usan con la misma intensidad: lima solo 
 - El símbolo y Tyx se copian **sin editar** del dossier a `public/brand/` (Tyx conserva su resolución original de 340 × 304 px y
   sus proporciones; nunca se estira ni se recorta). Los tamaños pequeños del símbolo son solo reducciones del original.
 - Tyx aparece en: panel de marca del ingreso y registro, bienvenida del primer laboratorio, estados vacíos y página 404.
-  **Va solo, sin caja ni tarjeta de fondo**, usando `public/brand/tyx-sin-fondo.webp` (1237 × 1065, transparente, mismos colores, ≈100 KB; hay copia PNG).
-  Ese archivo lo genera `node scripts/build-tyx-cutout.mjs` a partir de `tyx.png` (que no se modifica); solo quita el fondo
-  y suaviza el borde. Se apoya sobre el azul noche de marca con un brillo violeta suave.
+  **Va solo, sin caja ni tarjeta de fondo**, usando `public/brand/tyx-sin-fondo.webp` (1199 × 1059, transparente, ≈150 KB; hay
+  copia PNG). Sale del **original en alta resolución** `public/brand/tyx-original-hd.webp` (1448 × 1086, entregado por Gabo en
+  diciembre de 2026; no se modifica) con `node scripts/build-tyx-cutout.mjs`, que solo quita las manchas casi invisibles que dejó
+  el quitafondos y recorta al contorno. Se ve nítido en pantallas de alta densidad hasta unos 500 px de ancho en pantalla.
+  Se apoya sobre el azul noche de marca con un brillo violeta suave.
 - Nombre: «Mantis-IA» en el logotipo, título de la pestaña y mensajes; la forma corta «Mantis» se mantiene en textos corridos.
 - Mensaje: «Menos búsqueda. Más control.» y «Organiza · Registra · Comprueba». No se anuncia IA ni predicciones.
 
@@ -61,8 +63,8 @@ pasó de `#7A8AA5` (3.5:1) a `#667692` (4.6:1), y el lima solo se usa sobre fond
 
 ## Límites conocidos
 
-- Tyx tiene baja resolución (340 × 304). El recorte se amplía ×4 con bordes lisos, lo que mejora el contorno pero no inventa detalle. Con una versión mayor de la misma
-  imagen se vería más nítida en pantallas de alta densidad.
+- `tyx.png` (340 × 304, la referencia del dossier) se conserva tal cual, pero la interfaz ya no la usa: usa el original en alta
+  resolución.
 - La imagen para compartir en redes (`og-1200x630.png`) usa Segoe UI/Arial porque las fuentes de marca no estaban disponibles
   localmente para dibujarla; si se rehace con las fuentes originales, quedará idéntica al resto.
 - Quedan archivos antiguos sin uso en `public/` (logotipo de 96 px anterior, favicon azul, imágenes de la feria). No se borraron.
