@@ -13,6 +13,7 @@ import { canIssueReset } from '@/lib/auth/reset-rules';
 import { assignmentMessage, digestMessage, mailConfig, sendEmail, type DigestItem } from '@/lib/notifications';
 import { sanitizeChecklist, parseChecklist, normalizeResults, checklistProblems, changedFields, ChecklistError, type ChecklistStep, type PlanSnapshot } from '@/lib/plan-versioning';
 import { CRITICALITY_RULE, RELIABILITY_FORMULAS, ReliabilityError, criticalityClass, orderPriority, readFailure, readScores, reliability } from '@/lib/reliability';
+import { buildCalendar, labelStatus, validMonth, monthRange } from '@/lib/calendar';
 import { readReportFilters, projectSchedule, REPORT_INFO, type ReportFilters, type SchedulePlan } from '@/lib/reports';
 import { CALIBRATION_FORMULA, CalibrationError, DECISION_RULE, PLAN_KINDS, calibrationStatus, decideResult, isCalibrationCurrent, isCalibrationKind, planKindLabel, sanitizePoints, statusLabel, type CalibrationResult, type CalibrationStatus, type PlanKind } from '@/lib/calibration';
 
@@ -102,6 +103,8 @@ export async function GET(request: Request) {
       assert(versions.length, 'Plan no encontrado.', 404);
       return Response.json({ versions }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    if (url.searchParams.has('calendar')) return Response.json(await calendarData(w, url.searchParams), { headers: { 'Cache-Control': 'no-store' } });
+    if (url.searchParams.has('labels')) return Response.json(await labelsData(w, url.searchParams, url.origin), { headers: { 'Cache-Control': 'no-store' } });
     if (url.searchParams.get('reportOptions') === '1') return Response.json(await reportOptions(w), { headers: { 'Cache-Control': 'no-store' } });
     if (url.searchParams.has('report')) {
       const filters = readReportFilters(url.searchParams, dayInZone(new Date(), w.timezone));
@@ -225,6 +228,48 @@ export async function GET(request: Request) {
     const mine = await first('SELECT notify_email FROM memberships WHERE user_id=? AND laboratory_id=?', [w.userId, w.laboratoryId]);
     return Response.json({ user, workspace: w, items, total, page, size, members, stats, detail, notifyEmail: Boolean(mine?.notify_email) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) { return failure(e); }
+}
+
+// ---------- Calendario y etiquetas ----------
+async function calendarData(w: Scope, q: URLSearchParams) {
+  const today = dayInZone(new Date(), w.timezone);
+  const month = validMonth(q.get('calendar')) ?? today.slice(0, 7);
+  const { first, last } = monthRange(month);
+  const location = text(q.get('location')), assetType = text(q.get('assetType'));
+  const af = `a.laboratory_id=? AND a.status='active' ${location ? 'AND a.location=?' : ''} ${assetType ? 'AND a.type=?' : ''}`;
+  const av: unknown[] = [w.laboratoryId, ...(location ? [location] : []), ...(assetType ? [assetType] : [])];
+  const [plans, openOrders, done, locations, types] = await Promise.all([
+    rows(`${planSelect} WHERE ${af} AND p.active=1 LIMIT 5000`, av),
+    rows(`SELECT o.id,o.code,o.status,o.preventive_plan_id,o.assigned_user_id,u.full_name AS assigned_name FROM work_orders o JOIN assets a ON a.id=o.asset_id LEFT JOIN users u ON u.id=o.assigned_user_id WHERE ${af} AND o.preventive_plan_id IS NOT NULL AND o.status NOT IN ('validated','cancelled')`, av),
+    rows(`SELECT o.id,o.code,o.task,o.type,p.kind,e.performed_at,e.validation_status,a.id AS asset_id,a.code AS asset_code,a.name AS asset_name,a.location,o.assigned_user_id,e.technician_name FROM work_orders o JOIN maintenance_executions e ON e.work_order_id=o.id JOIN assets a ON a.id=o.asset_id LEFT JOIN preventive_plans p ON p.id=o.preventive_plan_id WHERE ${af} AND e.validation_status IN ('pending','validated') AND substr(e.performed_at,1,10)>=? AND substr(e.performed_at,1,10)<=? LIMIT 5000`, [...av, first, last]),
+    rows("SELECT DISTINCT location FROM assets WHERE laboratory_id=? AND status='active' AND location<>'' ORDER BY location LIMIT 300", [w.laboratoryId]),
+    rows("SELECT DISTINCT type FROM assets WHERE laboratory_id=? AND status='active' AND type<>'' ORDER BY type LIMIT 300", [w.laboratoryId]),
+  ]);
+  const planStates = Object.fromEntries(plans.map(pl => [pl.id, planAssessment(pl as OperationalPlan, today).state]));
+  const calendar = buildCalendar({ month, today, plans: plans as never, planStates, openOrders: openOrders as never, done: done as never });
+  return { ...calendar, locations: locations.map(r => r.location), types: types.map(r => r.type), userId: w.userId };
+}
+
+async function labelsData(w: Scope, q: URLSearchParams, origin: string) {
+  const one = text(q.get('asset'), 80), location = text(q.get('location')), assetType = text(q.get('assetType'));
+  const onlyCalibration = q.get('onlyCalibration') === '1';
+  const af = one ? 'a.laboratory_id=? AND a.id=?' : `a.laboratory_id=? AND a.status='active' ${location ? 'AND a.location=?' : ''} ${assetType ? 'AND a.type=?' : ''}`;
+  const av: unknown[] = one ? [w.laboratoryId, one] : [w.laboratoryId, ...(location ? [location] : []), ...(assetType ? [assetType] : [])];
+  const [assets, metro, certs] = await Promise.all([
+    rows(`SELECT a.id,a.code,a.name,a.type,a.location,a.status,a.availability,a.criticality,a.requires_calibration FROM assets a WHERE ${af} ORDER BY a.code LIMIT 500`, av),
+    calibrationInfo(w.laboratoryId, w.timezone, one ? [one] : undefined, Boolean(one)),
+    // Último certificado no devuelto de cada equipo (calibración externa o verificación).
+    rows(`SELECT c.asset_id,c.kind,c.certificate_number,COALESCE(c.certificate_date,substr(e.performed_at,1,10)) AS done_on,c.result,e.validation_status FROM calibration_records c JOIN maintenance_executions e ON e.work_order_id=c.work_order_id JOIN assets a ON a.id=c.asset_id WHERE ${af} AND e.validation_status IN ('pending','validated') ORDER BY COALESCE(c.certificate_date,substr(e.performed_at,1,10)),c.updated_at`, av),
+  ]);
+  const lastCert = new Map(certs.map(c => [c.asset_id as string, c]));
+  const labels = assets.map(a => {
+    const cal = metro.get(a.id) ?? null;
+    const controlled = Boolean(cal && cal.status !== 'none');
+    const cert = lastCert.get(a.id) ?? null;
+    return { id: a.id, code: a.code, name: a.name, type: a.type, location: a.location, criticality: a.criticality, controlled, calibration: cal, lastCertificate: cert ? { number: cert.certificate_number, date: cert.done_on, kind: cert.kind, result: cert.result, validated: cert.validation_status === 'validated' } : null, warning: labelStatus({ availability: a.availability, status: a.status, calibration: cal?.status ?? null }), url: `${origin}/product?asset=${a.id}` };
+  }).filter(l => !onlyCalibration || l.controlled);
+  assert(!one || labels.length, 'Equipo no encontrado.', 404);
+  return { labels, laboratory: w.laboratoryName, organization: w.organizationName, generatedAt: now() };
 }
 
 // ---------- Reportes para auditoría ----------

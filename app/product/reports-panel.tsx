@@ -17,6 +17,12 @@ export function ReportsPanel() {
   const [type, setType] = useState<ReportType>('inventory');
   const [days, setDays] = useState('90'), [months, setMonths] = useState('6'), [location, setLocation] = useState(''), [assetType, setAssetType] = useState(''), [inactive, setInactive] = useState(false), [asset, setAsset] = useState('');
   const [revision, setRevision] = useState(0);
+  const [labelSize, setLabelSize] = useState('medium'), [labelLocation, setLabelLocation] = useState(''), [labelType, setLabelType] = useState(''), [onlyCal, setOnlyCal] = useState(true);
+  const openLabels = () => {
+    const q = new URLSearchParams({ size: labelSize });
+    if (labelLocation) q.set('location', labelLocation); if (labelType) q.set('assetType', labelType); if (onlyCal) q.set('onlyCalibration', '1');
+    window.open(`/product/etiquetas?${q}`, '_blank', 'noopener');
+  };
 
   useEffect(() => {
     let live = true;
@@ -67,6 +73,18 @@ export function ReportsPanel() {
           {(options?.assets ?? []).map((a: Obj) => <option key={a.id} value={a.id}>{a.code} · {a.name}{a.status !== 'active' ? ' (desactivado)' : ''}</option>)}
         </select>
         <button type="button" disabled={!asset} onClick={() => window.open(`/product/hoja?asset=${encodeURIComponent(asset)}`, '_blank', 'noopener')}>Abrir hoja de vida</button>
+      </div>
+    </section>
+
+    <section className={styles.panel}>
+      <h3>Etiquetas para los equipos</h3>
+      <p className={styles.reportHint}>Para pegar en cada equipo: código QR, criticidad y estado de calibración, con un aviso «NO USAR» si está fuera de servicio o con la calibración vencida o no conforme. También se imprime una sola desde la ficha del equipo.</p>
+      <div className={styles.form}>
+        <label><span>Tamaño</span><select value={labelSize} onChange={e => setLabelSize(e.target.value)}><option value="medium">Mediana (7 × 4 cm)</option><option value="small">Pequeña (5 × 3 cm)</option></select></label>
+        <label><span>Ubicación</span><select value={labelLocation} onChange={e => setLabelLocation(e.target.value)}><option value="">Todas</option>{(options?.locations ?? []).map((l: string) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <label><span>Tipo de equipo</span><select value={labelType} onChange={e => setLabelType(e.target.value)}><option value="">Todos</option>{(options?.types ?? []).map((l: string) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <label className={styles.inlineCheck}><input type="checkbox" checked={onlyCal} onChange={e => setOnlyCal(e.target.checked)} /> Solo equipos que requieren calibración</label>
+        <button type="button" className={styles.primary} onClick={openLabels}><FileText size={17} /> Generar etiquetas</button>
       </div>
     </section>
 

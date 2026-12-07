@@ -14,6 +14,8 @@ La primera publicación (con 0004–0006) ya está hecha. Desde entonces se agre
 | **Calibraciones y verificaciones** (ver `CALIBRACIONES.md`). | **Sí: `0007_calibraciones.sql`** |
 | Reportes para auditoría en PDF (ver `REPORTES.md`). | No |
 | **Criticidad de equipos y registro de fallas** (ver `CRITICIDAD_Y_FALLAS.md`). | **Sí: `0008_criticidad_y_fallas.sql`** |
+| Números con coma decimal. | No |
+| Calendario del mes y etiquetas de equipo imprimibles (ver `CALENDARIO_Y_ETIQUETAS.md`). | No |
 
 Mensaje corto para Codex en cada actualización:
 

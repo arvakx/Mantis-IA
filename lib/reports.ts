@@ -65,12 +65,12 @@ export function readReportFilters(params: URLSearchParams, today: string): Repor
 }
 
 export type SchedulePlan = {
-  id: string; title: string; kind: string; asset_code: string; asset_name: string; location: string;
+  id: string; asset_id?: string; title: string; kind: string; asset_code: string; asset_name: string; location: string;
   trigger_type: string; interval_days: number | null; interval_usage: number | null; schedule_basis: string;
   next_due_at: string | null; next_due_usage: number | null; current_value: number | null; unit: string | null;
 };
 export type ScheduleEntry = {
-  planId: string; title: string; kind: string; assetCode: string; assetName: string; location: string;
+  planId: string; assetId: string; title: string; kind: string; assetCode: string; assetName: string; location: string;
   day: string; projected: boolean; alsoByUsage: boolean;
 };
 
@@ -83,7 +83,7 @@ export type ScheduleEntry = {
 export function projectSchedule(plans: SchedulePlan[], from: string, to: string, maxPerPlan = 60) {
   const overdue: ScheduleEntry[] = [], upcoming: ScheduleEntry[] = [], noDate: SchedulePlan[] = [], byUsage: (SchedulePlan & { remaining: number | null })[] = [];
   for (const p of plans) {
-    const base = { planId: p.id, title: p.title, kind: p.kind, assetCode: p.asset_code, assetName: p.asset_name, location: p.location, alsoByUsage: p.trigger_type === 'whichever_first' };
+    const base = { planId: p.id, assetId: p.asset_id ?? '', title: p.title, kind: p.kind, assetCode: p.asset_code, assetName: p.asset_name, location: p.location, alsoByUsage: p.trigger_type === 'whichever_first' };
     if (p.trigger_type === 'usage') {
       byUsage.push({ ...p, remaining: p.next_due_usage !== null && p.current_value !== null ? Math.round((p.next_due_usage - p.current_value) * 100) / 100 : null });
       continue;
