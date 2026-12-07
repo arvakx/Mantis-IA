@@ -2,6 +2,7 @@
 /* Vista «Indicadores»: cumplimiento y carga de trabajo, con la fórmula de cada número a la vista. */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Indicators } from '@/lib/indicators';
+import { dec } from '@/lib/format';
 import styles from './workspace.module.css';
 
 type Formulas = Record<'pending' | 'review' | 'overdue' | 'plansWithoutOrder' | 'onTime' | 'backlog' | 'calibration' | 'failures' | 'mtbf' | 'mttr' | 'availability', string>;
@@ -61,7 +62,7 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
         <Card label="Vencidos" value={i.overdue} tone={i.overdue > 0 ? 'alert' : undefined} note={i.pending ? `${Math.round((i.overdue / i.pending) * 100)} % de los pendientes` : 'No hay pendientes'} formula={f.overdue} onOpen={() => onOpenWork({ overdue: true })} />
         {c && <Card
           label="Calibración al día"
-          value={c.percent === null ? '—' : `${c.percent} %`}
+          value={c.percent === null ? '—' : `${dec(c.percent)} %`}
           tone={c.total > 0 && c.current < c.total ? 'alert' : undefined}
           note={c.total === 0
             ? 'Ningún equipo está marcado como sujeto a calibración.'
@@ -73,7 +74,7 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
       <div className={styles.indGrid}>
         <Card
           label="Terminados a tiempo"
-          value={i.onTime.percent === null ? '—' : `${i.onTime.percent} %`}
+          value={i.onTime.percent === null ? '—' : `${dec(i.onTime.percent)} %`}
           note={i.onTime.withDeadline === 0
             ? 'Aún no hay órdenes validadas con fecha o meta en este período.'
             : `${i.onTime.onTime} de ${i.onTime.withDeadline} ${plural(i.onTime.withDeadline, 'orden validada', 'órdenes validadas')} con fecha o meta; ${i.onTime.late} tarde.`}
@@ -82,7 +83,7 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
           label="Trabajo acumulado"
           value={i.backlog.total}
           note={<>
-            {i.backlog.total === 0 ? 'No hay trabajo abierto.' : <>Edad promedio {i.backlog.averageAge} días; la más antigua, {i.backlog.oldest} días.<br />0–7 días: {i.backlog.ages.upTo7} · 8–30: {i.backlog.ages.from8To30} · más de 30: {i.backlog.ages.over30}</>}
+            {i.backlog.total === 0 ? 'No hay trabajo abierto.' : <>Edad promedio {dec(i.backlog.averageAge)} días; la más antigua, {i.backlog.oldest} días.<br />0–7 días: {i.backlog.ages.upTo7} · 8–30: {i.backlog.ages.from8To30} · más de 30: {i.backlog.ages.over30}</>}
             <br />Creadas: {i.backlog.created} · Cerradas: {i.backlog.closed} · Neto: {i.backlog.net > 0 ? `+${i.backlog.net}` : i.backlog.net}
           </>}
           formula={f.backlog} />
@@ -90,10 +91,10 @@ export function IndicatorsView({ onOpenWork, onOpenPlans, onOpenHistory, onOpenA
       {r && <>
         <h3>Confiabilidad (fallas registradas en el período)</h3>
         <div className={styles.indGrid}>
-          <Card label="Fallas" value={r.failures} tone={r.failures > 0 ? 'alert' : undefined} note={r.failures ? `${r.downtimeHours} h de parada registradas` : 'No se registraron fallas.'} formula={f.failures} />
-          <Card label="Tiempo medio entre fallas" value={r.mtbfDays === null ? '—' : `${r.mtbfDays} días`} note={`Sobre ${r.assets} ${plural(r.assets, 'equipo activo', 'equipos activos')}.`} formula={f.mtbf} />
-          <Card label="Tiempo medio de reparación" value={r.mttrHours === null ? '—' : `${r.mttrHours} h`} note={r.timedFailures ? `${r.timedFailures} ${plural(r.timedFailures, 'falla', 'fallas')} con parada registrada.` : 'Ninguna falla tiene parada registrada.'} formula={f.mttr} />
-          <Card label="Disponibilidad" value={r.availability === null ? '—' : `${r.availability} %`} note="Solo cuenta paradas por falla registradas." formula={f.availability} />
+          <Card label="Fallas" value={r.failures} tone={r.failures > 0 ? 'alert' : undefined} note={r.failures ? `${dec(r.downtimeHours)} h de parada registradas` : 'No se registraron fallas.'} formula={f.failures} />
+          <Card label="Tiempo medio entre fallas" value={r.mtbfDays === null ? '—' : `${dec(r.mtbfDays)} días`} note={`Sobre ${r.assets} ${plural(r.assets, 'equipo activo', 'equipos activos')}.`} formula={f.mtbf} />
+          <Card label="Tiempo medio de reparación" value={r.mttrHours === null ? '—' : `${dec(r.mttrHours)} h`} note={r.timedFailures ? `${r.timedFailures} ${plural(r.timedFailures, 'falla', 'fallas')} con parada registrada.` : 'Ninguna falla tiene parada registrada.'} formula={f.mttr} />
+          <Card label="Disponibilidad" value={r.availability === null ? '—' : `${dec(r.availability)} %`} note="Solo cuenta paradas por falla registradas." formula={f.availability} />
         </div>
         {r.failures > 0 && <div className={styles.reliability}>
           <article className={styles.indicator}><span>Modos de falla más frecuentes</span><ul className={styles.ranking}>{(r.byMode as Reliability[]).slice(0, 5).map(m => <li key={m.mode}><span>{m.label}</span><b>{m.failures}</b></li>)}</ul></article>

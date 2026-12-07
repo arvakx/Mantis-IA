@@ -2,6 +2,7 @@
 /* Piezas de pantalla de criticidad y fallas: etiqueta A/B/C, formulario de calificación, registro y vista de una falla. */
 import { useState } from 'react';
 import { CRITERIA, CRITICALITY_RULE, FAILURE_CAUSES, FAILURE_MODES, criticalityClass, criticalityLabel, type Criticality, type CriterionKey } from '@/lib/reliability';
+import { dec } from '@/lib/format';
 import styles from './workspace.module.css';
 
 // Datos de la API con forma variable.
@@ -79,7 +80,7 @@ export function FailureView({ record }: { record: Obj }) {
   return <div className={styles.calView}>
     <p><b>{FAILURE_MODES[mode as keyof typeof FAILURE_MODES] ?? mode}</b> · causa: {FAILURE_CAUSES[cause as keyof typeof FAILURE_CAUSES] ?? cause}</p>
     {desc && <p>{desc}</p>}
-    <p>Parada: {start ? <>{when(start)} → {end ? when(end) : 'sigue parado'}{typeof hours === 'number' ? ` (${hours} h)` : ''}</> : 'no se registró parada'}</p>
+    <p>Parada: {start ? <>{when(start)} → {end ? when(end) : 'sigue parado'}{typeof hours === 'number' ? ` (${dec(hours)} h)` : ''}</> : 'no se registró parada'}</p>
     {affected ? <p className={styles.warning}>Afectó ensayos: {detail}</p> : null}
   </div>;
 }

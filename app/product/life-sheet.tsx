@@ -8,6 +8,7 @@ import { workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lif
 import { isCalibrationKind, planKindLabel, resultLabel, pointConforms, DECISION_RULE, type PlanKind, type CalibrationResult } from '@/lib/calibration';
 import { PrintBar } from './print-bar';
 import { CRITERIA, FAILURE_CAUSES, FAILURE_MODES, criticalityLabel, type Criticality } from '@/lib/reliability';
+import { dec } from '@/lib/format';
 import styles from './life-sheet.module.css';
 
 // Datos de la API con forma variable según la vista.
@@ -74,7 +75,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
         <div><dt>Número de serie</dt><dd>{e.serial_number || '—'}</dd></div><div><dt>Ubicación</dt><dd>{e.location || '—'}</dd></div>
         <div><dt>Estado en el inventario</dt><dd>{e.status === 'active' ? 'Activo' : 'Desactivado'}</dd></div>
         <div><dt>Disponibilidad</dt><dd>{availabilityLabel[e.availability] ?? e.availability}{e.availability_note ? ` — ${e.availability_note}` : ''}</dd></div>
-        <div><dt>Contador</dt><dd>{e.meter_id ? `${e.current_value} ${e.unit} (lectura del ${day(e.last_reading_at)})` : 'No utiliza contador'}</dd></div>
+        <div><dt>Contador</dt><dd>{e.meter_id ? `${dec(e.current_value)} ${e.unit} (lectura del ${day(e.last_reading_at)})` : 'No utiliza contador'}</dd></div>
         <div><dt>Fuente de la identificación</dt><dd>{e.source || '—'}</dd></div>
         <div><dt>Criticidad</dt><dd>{e.criticality ? <>{criticalityLabel[e.criticality as Criticality]} ({(() => { try { const sc = JSON.parse(e.criticality_scores || '{}'); return CRITERIA.map(c => `${c.label.split(' ')[0].toLowerCase()} ${sc[c.key]}`).join(', '); } catch { return ''; } })()}){e.criticality_note ? ` — ${e.criticality_note}` : ''}</> : 'Sin calificar'}</dd></div>
         <div><dt>Control metrológico</dt><dd>{data.calibration && data.calibration.status !== 'none' ? `${data.calibration.label}${data.calibration.nextDue ? ` · próxima: ${day(data.calibration.nextDue)}` : ''}` : 'No requiere calibración'}</dd></div>
@@ -89,7 +90,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
           <td><strong>{isCalibrationKind(p.kind) ? `${planKindLabel[p.kind as PlanKind]}: ` : ''}{p.title}</strong><small>Fuente: {p.source || '—'}</small></td>
           <td><Interval plan={p} /></td><td>v{p.current_version}</td>
           <td>{day(p.last_completed_at)}{p.last_completed_usage !== null ? ` · ${p.last_completed_usage}` : ''}</td>
-          <td>{day(p.next_due_at)}{p.next_due_usage !== null ? ` · ${p.next_due_usage}` : ''}</td>
+          <td>{day(p.next_due_at)}{p.next_due_usage !== null ? ` · ${dec(p.next_due_usage)}` : ''}</td>
           <td>{p.active ? 'Activo' : 'Desactivado'}</td>
         </tr>)}</tbody>
       </table>}
@@ -114,7 +115,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
           {points.length > 0 && <table className={styles.table}>
             <thead><tr><th>Punto</th><th>Nominal</th><th>Error</th><th>U</th><th>Tolerancia</th><th>Resultado</th></tr></thead>
             <tbody>{points.map((pt, i) => { const ok = pointConforms({ error: Number(pt.error), uncertainty: Number(pt.uncertainty), tolerance: Number(pt.tolerance) });
-              return <tr key={i} data-fail={!ok}><td>{pt.label || `Punto ${i + 1}`}</td><td>{pt.nominal ?? '—'}{pt.unit ? ` ${pt.unit}` : ''}</td><td>{pt.error}</td><td>{pt.uncertainty}</td><td>±{pt.tolerance}</td><td>{ok ? 'Conforme' : 'No conforme'}</td></tr>; })}</tbody>
+              return <tr key={i} data-fail={!ok}><td>{pt.label || `Punto ${i + 1}`}</td><td>{dec(pt.nominal)}{pt.unit ? ` ${pt.unit}` : ''}</td><td>{dec(pt.error)}</td><td>{dec(pt.uncertainty)}</td><td>±{dec(pt.tolerance)}</td><td>{ok ? 'Conforme' : 'No conforme'}</td></tr>; })}</tbody>
           </table>}
           {c.impact_assessment && <p><b>Evaluación del impacto:</b> {c.impact_assessment}</p>}
         </article>;
@@ -129,7 +130,7 @@ export function LifeSheet({ assetId }: { assetId: string }) {
           <td>{day(f.performed_at)}</td><td>{f.order_code}{f.validation_status !== 'validated' && <small>Pendiente de validación</small>}</td>
           <td>{FAILURE_MODES[f.failure_mode as keyof typeof FAILURE_MODES] ?? f.failure_mode}{f.description && <small>{f.description}</small>}</td>
           <td>{FAILURE_CAUSES[f.cause as keyof typeof FAILURE_CAUSES] ?? f.cause}</td>
-          <td>{typeof f.downtime_hours === 'number' ? `${f.downtime_hours} h` : f.down_start ? 'Sigue parado' : '—'}</td>
+          <td>{typeof f.downtime_hours === 'number' ? `${dec(f.downtime_hours)} h` : f.down_start ? 'Sigue parado' : '—'}</td>
           <td>{f.affected_tests ? f.affected_detail : 'No'}</td>
         </tr>)}</tbody>
       </table>

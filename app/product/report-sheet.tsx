@@ -6,6 +6,7 @@ import { planKindLabel, resultLabel, pointConforms, type PlanKind, type Calibrat
 import { workOrderStatusLabel, type WorkOrderStatus } from '@/lib/work-order-lifecycle';
 import { PrintBar } from './print-bar';
 import { FAILURE_CAUSES, FAILURE_MODES, criticalityLabel, type Criticality } from '@/lib/reliability';
+import { dec } from '@/lib/format';
 import styles from './life-sheet.module.css';
 
 // Datos de la API con forma variable según el reporte.
@@ -64,7 +65,7 @@ function Schedule({ d, f }: { d: Obj; f: Obj }) {
     </section>)}
     {d.byUsage.length > 0 && <><h2>Planes por horas o ciclos (sin fecha)</h2><table className={styles.table}>
       <thead><tr><th>Equipo</th><th>Tarea</th><th>Tipo</th><th>Meta</th><th>Lectura actual</th><th>Faltan</th></tr></thead>
-      <tbody>{(d.byUsage as Obj[]).map(p => <tr key={p.id} data-fail={p.remaining !== null && p.remaining <= 0}><td><b>{p.asset_code}</b><small>{p.asset_name}</small></td><td>{p.title}</td><td>{kindText(p.kind)}</td><td>{p.next_due_usage ?? '—'} {p.unit}</td><td>{p.current_value ?? '—'} {p.unit}</td><td>{p.remaining === null ? 'Sin datos' : p.remaining <= 0 ? 'Vencido' : `${p.remaining} ${p.unit ?? ''}`}</td></tr>)}</tbody>
+      <tbody>{(d.byUsage as Obj[]).map(p => <tr key={p.id} data-fail={p.remaining !== null && p.remaining <= 0}><td><b>{p.asset_code}</b><small>{p.asset_name}</small></td><td>{p.title}</td><td>{kindText(p.kind)}</td><td>{dec(p.next_due_usage)} {p.unit}</td><td>{dec(p.current_value)} {p.unit}</td><td>{p.remaining === null ? 'Sin datos' : p.remaining <= 0 ? 'Vencido' : `${dec(p.remaining)} ${p.unit ?? ''}`}</td></tr>)}</tbody>
     </table></>}
     {d.noDate.length > 0 && <><h2>Planes sin fecha base</h2><p className={styles.note}>No se puede programar lo que no tiene fecha del último servicio. Regístrala en Planificación.</p><table className={styles.table}>
       <thead><tr><th>Equipo</th><th>Tarea</th><th>Tipo</th><th>Frecuencia</th></tr></thead>
@@ -77,13 +78,13 @@ function Compliance({ d, formulas }: { d: Obj; formulas: Obj }) {
   const i = d.indicators, c = d.calibration;
   return <>
     <Figures items={[
-      ['Terminados a tiempo', i.onTime.percent === null ? '—' : `${i.onTime.percent} %`, i.onTime.percent !== null && i.onTime.percent < 90],
+      ['Terminados a tiempo', i.onTime.percent === null ? '—' : `${dec(i.onTime.percent)} %`, i.onTime.percent !== null && i.onTime.percent < 90],
       ['Pendientes hoy', i.pending], ['Vencidos hoy', i.overdue, i.overdue > 0], ['Por validar', i.review],
-      ['Planes vencidos sin orden', i.plansWithoutOrder, i.plansWithoutOrder > 0], ['Calibración al día', c.percent === null ? '—' : `${c.percent} %`, c.percent !== null && c.percent < 100],
+      ['Planes vencidos sin orden', i.plansWithoutOrder, i.plansWithoutOrder > 0], ['Calibración al día', c.percent === null ? '—' : `${dec(c.percent)} %`, c.percent !== null && c.percent < 100],
     ]} />
     <dl className={styles.grid}>
       <div><dt>Validadas con fecha o meta</dt><dd>{i.onTime.withDeadline} ({i.onTime.onTime} a tiempo, {i.onTime.late} tarde)</dd></div>
-      <div><dt>Trabajo acumulado</dt><dd>{i.backlog.total}{i.backlog.total ? ` · edad promedio ${i.backlog.averageAge} días, la más antigua ${i.backlog.oldest}` : ''}</dd></div>
+      <div><dt>Trabajo acumulado</dt><dd>{i.backlog.total}{i.backlog.total ? ` · edad promedio ${dec(i.backlog.averageAge)} días, la más antigua ${i.backlog.oldest}` : ''}</dd></div>
       <div><dt>Creadas en el período</dt><dd>{i.backlog.created}</dd></div>
       <div><dt>Cerradas en el período</dt><dd>{i.backlog.closed} (neto {i.backlog.net > 0 ? `+${i.backlog.net}` : i.backlog.net})</dd></div>
       <div><dt>Equipos bajo control metrológico</dt><dd>{c.current} de {c.total} con la calibración al día</dd></div>
@@ -142,11 +143,11 @@ function Calibrations({ d, rule }: { d: Obj; rule: string }) {
 function Reliability({ d, formulas, rule }: { d: Obj; formulas: Obj; rule: string }) {
   const s = d.summary, c = d.criticality;
   return <>
-    <Figures items={[['Fallas', s.failures, s.failures > 0], ['Tiempo medio entre fallas', s.mtbfDays === null ? '—' : `${s.mtbfDays} d`], ['Tiempo medio de reparación', s.mttrHours === null ? '—' : `${s.mttrHours} h`], ['Disponibilidad', s.availability === null ? '—' : `${s.availability} %`], ['Horas de parada', s.downtimeHours], ['Equipos A / B / C', `${c.A} / ${c.B} / ${c.C}`], ['Sin calificar', c.none, c.none > 0]]} />
+    <Figures items={[['Fallas', s.failures, s.failures > 0], ['Tiempo medio entre fallas', s.mtbfDays === null ? '—' : `${dec(s.mtbfDays)} d`], ['Tiempo medio de reparación', s.mttrHours === null ? '—' : `${dec(s.mttrHours)} h`], ['Disponibilidad', s.availability === null ? '—' : `${dec(s.availability)} %`], ['Horas de parada', dec(s.downtimeHours)], ['Equipos A / B / C', `${c.A} / ${c.B} / ${c.C}`], ['Sin calificar', c.none, c.none > 0]]} />
     <h2>Equipos con fallas</h2>
     {s.byAsset.length === 0 ? <Empty>No se registraron fallas en el período.</Empty> : <table className={styles.table}>
       <thead><tr><th>Equipo</th><th>Criticidad</th><th>Fallas</th><th>Horas de parada</th><th>Tiempo medio entre fallas</th></tr></thead>
-      <tbody>{(s.byAsset as Obj[]).map(a => <tr key={a.assetId} data-fail={a.criticality === 'A'}><td><b>{a.code}</b><small>{a.name}</small></td><td>{a.criticality ? criticalityLabel[a.criticality as Criticality] : 'Sin calificar'}</td><td>{a.failures}</td><td>{a.downtimeHours}</td><td>{a.mtbfDays} días</td></tr>)}</tbody>
+      <tbody>{(s.byAsset as Obj[]).map(a => <tr key={a.assetId} data-fail={a.criticality === 'A'}><td><b>{a.code}</b><small>{a.name}</small></td><td>{a.criticality ? criticalityLabel[a.criticality as Criticality] : 'Sin calificar'}</td><td>{a.failures}</td><td>{dec(a.downtimeHours)}</td><td>{dec(a.mtbfDays)} días</td></tr>)}</tbody>
     </table>}
     {s.byMode.length > 0 && <div className={styles.twoCols}>
       <section><h2>Por modo de falla</h2><table className={styles.table}><thead><tr><th>Modo</th><th>Fallas</th></tr></thead><tbody>{(s.byMode as Obj[]).map(m => <tr key={m.mode}><td>{m.label}</td><td>{m.failures}</td></tr>)}</tbody></table></section>
@@ -157,7 +158,7 @@ function Reliability({ d, formulas, rule }: { d: Obj; formulas: Obj; rule: strin
       <tbody>{(d.failures as Obj[]).map(x => <tr key={x.id} data-fail={Boolean(x.affected_tests)}>
         <td>{day(x.performed_at)}</td><td><b>{x.asset_code}</b><small>{x.asset_name}</small></td><td>{x.order_code}</td>
         <td>{FAILURE_MODES[x.failure_mode as keyof typeof FAILURE_MODES] ?? x.failure_mode}<small>{FAILURE_CAUSES[x.cause as keyof typeof FAILURE_CAUSES] ?? x.cause}{x.description ? ` · ${x.description}` : ''}</small></td>
-        <td>{typeof x.downtime_hours === 'number' ? `${x.downtime_hours} h` : x.down_start ? 'Sigue parado' : '—'}</td><td>{x.affected_tests ? x.affected_detail : 'No'}</td><td>{x.validation_status === 'validated' ? 'Validada' : 'Pendiente'}</td>
+        <td>{typeof x.downtime_hours === 'number' ? `${dec(x.downtime_hours)} h` : x.down_start ? 'Sigue parado' : '—'}</td><td>{x.affected_tests ? x.affected_detail : 'No'}</td><td>{x.validation_status === 'validated' ? 'Validada' : 'Pendiente'}</td>
       </tr>)}</tbody>
     </table></>}
     {d.unratedCritical.length > 0 && <><h2>Equipos sin calificar criticidad ({d.unratedCritical.length})</h2><p className={styles.note}>{(d.unratedCritical as Obj[]).map(a => `${a.code} · ${a.name}`).join('; ')}</p></>}
